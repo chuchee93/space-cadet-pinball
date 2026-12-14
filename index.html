@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pinball">
-<link rel="manifest" href="manifest.json?v=1.1.0">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.1.0">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.1.0">
+<link rel="manifest" href="manifest.json?v=1.2.0">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.2.0">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.2.0">
 <script>
 // Self-update: check version.json on start/foreground, swap in place preserving localStorage
-(function(){var V="1.1.0";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
+(function(){var V="1.2.0";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
 </script>
 
 <title>Space Cadet Pinball</title>
@@ -33,7 +33,7 @@
   #app{display:flex;flex-direction:column;height:100dvh;max-height:100dvh}
   /* ---------- panel ---------- */
   #panel{
-    flex:0 0 auto;display:grid;grid-template-columns:112px 1fr;gap:8px;padding:8px 8px 6px;
+    flex:0 0 auto;display:grid;grid-template-columns:112px 1fr;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 8px 6px;
     background:linear-gradient(180deg,#2b2f3a,#14161e 12%,#1c1f29 88%,#0b0c12);
     border-bottom:2px solid #3c4256;box-shadow:0 4px 18px rgba(0,0,0,.7);z-index:5;
   }
@@ -96,6 +96,18 @@
   #launchBtn small{display:block;font-size:8.5px;font-weight:700;opacity:.9;letter-spacing:.12em}
   #launchBtn.charging{transform:translateY(5px);box-shadow:0 1px 0 #4d0906,0 6px 16px rgba(0,0,0,.7)}
   #launchBtn[hidden]{display:none}
+  #tiltBtn{
+    position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:7;
+    min-width:150px;min-height:58px;border-radius:14px;cursor:pointer;
+    border:3px solid #ffd75e;color:#1a1200;font-family:Orbitron,sans-serif;
+    font-weight:900;font-size:19px;letter-spacing:.1em;
+    background:linear-gradient(180deg,#ffe28a,#e8a81c 60%,#b96e08);
+    box-shadow:0 6px 0 #6e4204,0 14px 34px rgba(0,0,0,.75);
+    animation:tiltPulse .7s ease-in-out infinite alternate;touch-action:none;
+  }
+  #tiltBtn small{display:block;font-size:9.5px;letter-spacing:.14em;font-weight:800}
+  #tiltBtn[hidden]{display:none}
+  @keyframes tiltPulse{from{transform:translate(-50%,-50%) scale(1)}to{transform:translate(-50%,-50%) scale(1.07)}}
   #overlay{
     position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
     background:rgba(3,4,14,.72);backdrop-filter:blur(2px);text-align:center;padding:20px;border-radius:10px;
@@ -159,7 +171,7 @@
       height:calc(100dvh - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
       max-height:calc(100dvh - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     }
-    #panel{grid-template-columns:1fr;gap:6px;padding:5px 6px}
+    #panel{grid-template-columns:1fr;gap:6px;padding:calc(5px + env(safe-area-inset-top,0px)) 6px 5px}
     .backglass{display:none}   /* art gives its room to the table on a phone */
     .panel-main{gap:3px}
     .dmd{padding:2px 8px 3px;border-width:1px}
@@ -219,12 +231,14 @@
         <button class="pbtn" id="btnPause" type="button">PAUSE</button>
         <button class="pbtn" id="btnSound" type="button">SOUND ON</button>
         <button class="pbtn" id="btnScores" type="button">🏆 SCORES</button>
+        <button class="pbtn" id="btnShake" type="button">📳 SHAKE</button>
       </div>
       <div id="help">
         <h3>FLIGHT CONTROLS</h3>
         <b>Z</b> left flipper &nbsp; <b>/</b> right flipper<br>
         <b>SPACE</b> hold &amp; release the plunger<br>
-        <b>X</b> / <b>.</b> nudge the table (easy, cadet)<br>
+        <b>X</b> / <b>.</b> nudge the table (easy, cadet) &mdash; three nudges in four seconds tilts and kills the flippers<br>
+        Ball stuck? The <b>TILT TABLE</b> button appears mid-screen, or shake your phone (📳 SHAKE)<br>
         <b>P</b> pause &nbsp; <b>N</b> new game &nbsp; <b>M</b> sound<br>
         Complete missions to climb from Cadet to Fleet Admiral. Light all three top lanes to raise your bonus multiplier &mdash; the flippers move the lit lanes.
       </div>
@@ -238,6 +252,7 @@
       <div class="pad" id="padL">&#9664;</div>
       <div class="pad" id="padR">&#9654;</div>
       <button id="launchBtn" type="button"><small>HOLD &amp; RELEASE</small>LAUNCH</button>
+      <button id="tiltBtn" type="button" hidden><small>BALL STUCK?</small>TILT TABLE</button>
       <div id="overlay" hidden>
         <h2 id="ovTitle">GAME OVER</h2>
         <div class="rank-final" id="ovScore"></div>
@@ -374,9 +389,9 @@ var bumpers=[
   {x:366,y:278,r:35,c:'#2456d6',flash:0,cd:0,main:true},
   {x:297,y:392,r:35,c:'#d92b20',flash:0,cd:0,main:true},
   {x:104,y:236,r:23,c:'#2456d6',flash:0,cd:0},
-  {x:80,y:622,r:22,c:'#7a3fe0',flash:0,cd:0},
+  {x:80,y:622,r:22,c:'#7a3fe0',flash:0,cd:0,soft:true},
   {x:148,y:668,r:22,c:'#d92b20',flash:0,cd:0},
-  {x:84,y:714,r:22,c:'#2456d6',flash:0,cd:0}
+  {x:84,y:714,r:22,c:'#2456d6',flash:0,cd:0,soft:true}
 ];
 var drops=[{x:222,y:528},{x:295,y:548},{x:368,y:528}].map(function(d){d.up=true;d.flash=0;return d});
 var fuelT=[{x:56,y:768},{x:56,y:810}].concat([{x:218,y:772}]).map(function(t,i){t.lit=false;t.cd=0;t.flash=0;t.bank='fuel';t.i=i;return t});
@@ -508,7 +523,7 @@ function newGame(){
 function resetBall(){
   ball.x=587;ball.y=1042;ball.vx=0;ball.vy=0;ball.trail=[];
   G.state='ready';G.power=0;G.charging=false;G.ramp=null;G.ballSaveUsed=false;
-  G.skillLane=Math.floor(Math.random()*3);G.skillLive=true;G.rampsThisBall=0;G.tilted=false;
+  G.skillLane=Math.floor(Math.random()*3);G.skillLive=true;G.rampsThisBall=0;G.tilted=false;G.leftLaneT=0;G.hist=[];G.stuckT=0;
   refreshPanel();
 }
 function launch(){
@@ -640,8 +655,8 @@ function sensors(dt){
     }
   }
   /* kickback in the left outlane */
-  if(G.kickback&&ball.x<82&&ball.y>936&&ball.y<1030&&ball.vy>0){
-    G.kickback=false;ball.vx=150;ball.vy=-1320;
+  if(G.kickback&&ball.x<96&&ball.y>895&&ball.y<1045&&ball.vy>-250){
+    G.kickback=false;ball.x=Math.min(ball.x,72);ball.vx=175;ball.vy=-1450;G.leftLaneT=0;
     setMsg('KICKBACK!','Not today, gravity',2.2);sfx.kickback();burst(ball.x,ball.y,'#8fd8ff',20);addScore(10000);
   }
   /* spinner */
@@ -719,7 +734,7 @@ function physics(dt){
       if(c&&b.cd<=0){
         b.cd=0.12;b.flash=1;
         var out=ball.vx*c.nx+ball.vy*c.ny;
-        var want=b.main?720:600;
+        var want=b.main?720:(b.soft?330:600);
         if(out<want){ball.vx+=(want-out)*c.nx;ball.vy+=(want-out)*c.ny}
         if(b.main){sfx.bumper();addScore(5000);G.bonus+=2000;progress('bumper')}
         else{sfx.mini();addScore(3000)}
@@ -769,6 +784,51 @@ function physics(dt){
   var speed=Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
   if(speed<30&&ball.y<935){G.stuckT+=dt;if(G.stuckT>1.6){ball.vx+=(CX-ball.x)*1.4;ball.vy=260;G.stuckT=0}}
   else G.stuckT=0;
+  /* moving-loop watchdog: a ball can bounce in the left outlane/kickback
+     area forever without ever slowing down or reaching the drain */
+  if(ball.x<118&&ball.y>560&&ball.x>0){G.leftLaneT=(G.leftLaneT||0)+dt}else G.leftLaneT=0;
+  if(G.leftLaneT>(G.laneRescues?1.4:2.8)){
+    G.leftLaneT=0;
+    G.laneRescues=(time-(G.laneRescueAt||-99)<12)?(G.laneRescues||0)+1:1;
+    G.laneRescueAt=time;
+    if(G.laneRescues>=2){
+      /* second rescue in a row: the lane itself is the trap, so the ball
+         is returned to the left inlane like a ramp exit */
+      G.laneRescues=0;ball.x=121;ball.y=842;ball.vx=0;ball.vy=520;G.hist=[];
+      burst(ball.x,ball.y,'#8fd8ff',16);sfx.lane();
+    }else if(G.kickback){
+      G.kickback=false;ball.x=66;ball.y=Math.min(ball.y,920);ball.vx=190;ball.vy=-1450;
+      setMsg('KICKBACK!','Not today, gravity',2.2);sfx.kickback();burst(ball.x,ball.y,'#8fd8ff',20);addScore(10000);
+    }else{
+      /* no kickback lit: an outlane ball drains, it does not live there */
+      ball.vx=Math.max(ball.vx,70);ball.vy=Math.max(ball.vy,780);
+    }
+  }
+  /* general loop watchdog: same small patch of table for 7 seconds */
+  G.histT=(G.histT||0)+dt;
+  var cradled=(flippers[0].on&&ball.y>900&&ball.x<320)||(flippers[1].on&&ball.y>900&&ball.x>=270);
+  if(cradled)G.hist=[];
+  if(G.histT>0.1&&!cradled){
+    G.histT=0;G.hist=G.hist||[];G.hist.push({x:ball.x,y:ball.y,t:time});
+    while(G.hist.length&&time-G.hist[0].t>7)G.hist.shift();
+    if(G.hist.length>60&&ball.x<556&&(G.rescueCd||0)<time){
+      var xs=G.hist.map(function(q){return q.x}),ys=G.hist.map(function(q){return q.y});
+      var bw=Math.max.apply(null,xs)-Math.min.apply(null,xs);
+      var bh=Math.max.apply(null,ys)-Math.min.apply(null,ys);
+      if(bw<170&&bh<300){
+        G.hist=[];G.rescueCd=time+8;
+        G.loopRescues=(time-(G.loopRescueAt||-99)<20)?(G.loopRescues||0)+1:1;
+        G.loopRescueAt=time;
+        if(G.loopRescues>=2){
+          G.loopRescues=0;ball.x=295;ball.y=470;ball.vx=120;ball.vy=260;
+        }else{
+          ball.vx=clamp((320-ball.x)*2.0,-520,520);
+          ball.vy=ball.y>650?-980:340;
+        }
+        burst(ball.x,ball.y,'#8fd8ff',14);
+      }
+    }
+  }
   if(ball.y>1088&&ball.x<556)drain();
   if(ball.y>1120||ball.x<-40||ball.x>700)drain();
 }
@@ -1177,9 +1237,9 @@ function draw(){
       c.fillStyle=g;c.beginPath();c.arc(0,-1.5,p.r-0.6,0,7);c.fill();
     });
   });
-  /* plunger */
+  /* plunger: only while a ball is waiting in the shooter lane */
   var pull=G.charging?G.power*46:0;
-  at(c,587,1056+pull*0.35,function(c){
+  if(G.state==='ready')at(c,587,1056+pull*0.35,function(c){
     c.strokeStyle='#9aa6c0';c.lineWidth=3;
     c.beginPath();
     for(var j=0;j<=26;j++){var y=2+j*1.5+pull*0.55*j/26,x=(j%2?9:-9);if(j)c.lineTo(x,y);else c.moveTo(x,y)}
@@ -1300,6 +1360,16 @@ function frame(now){
   }else ball.trail=[];
   msgTimer-=dt;
   if(msgTimer<=0&&G.state!=='over')missionHint();
+  /* TILT button: appears mid-screen only while the ball is stuck/slow */
+  var spd=Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
+  var cradled=(flippers[0].on&&ball.y>900&&ball.x<320)||(flippers[1].on&&ball.y>900&&ball.x>=270);
+  if(G.state==='play'&&spd<150&&ball.y<1010&&!cradled)G.slowT=(G.slowT||0)+dt;else G.slowT=0;
+  /* only while actually stuck: the instant the ball bounces free
+     (real speed again) the button is gone, pressed or not */
+  var showTilt=G.state==='play'&&!G.tilted&&time>(G.tiltBtnCd||0)&&spd<400&&
+    ((G.slowT||0)>1.2||((G.leftLaneT||0)>1.6&&spd<280));
+  var tb=document.getElementById('tiltBtn');
+  if(tb.hidden===showTilt)tb.hidden=!showTilt;
   draw();
 }
 
@@ -1341,16 +1411,76 @@ launchBtn.addEventListener('pointerdown',startCharge);
 launchBtn.addEventListener('pointerup',endCharge);
 launchBtn.addEventListener('pointercancel',endCharge);
 launchBtn.addEventListener('pointerleave',function(e){if(G.charging&&e.buttons===0)endCharge(e)});
-function nudge(dir){
+function nudge(dir,strong){
   if(G.state!=='play'||G.tilted)return;
   ensureAudio();
-  ball.vx+=dir*210;ball.vy-=60;noiseHit(0.09,0.2,300);
+  var spd=Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
+  ball.vx+=dir*(strong?350:210);
+  ball.vy-=strong?270:60;
+  if(spd<200)ball.vy=Math.min(ball.vy,-340);   /* pop a stuck ball out of its corner */
+  noiseHit(0.09,0.2,300);
+  /* real-pinball tilt: warnings first, third hard nudge in 4s locks out */
   G.nudges=G.nudges.filter(function(t){return time-t<4});G.nudges.push(time);
   if(G.nudges.length>=3){
-    G.tilted=true;flippers.forEach(function(f){f.on=false});
-    setMsg('TILT!','Flippers dead — the admiral saw that',4);sfx.tilt();
-  }else if(G.nudges.length===2)setMsg('DANGER','One more nudge and she tilts',1.6);
+    G.tilted=true;
+    flippers.forEach(function(f){f.on=false;
+      document.getElementById(f.side<0?'padL':'padR').classList.remove('on')});
+    document.getElementById('tiltBtn').hidden=true;
+    setMsg('TILT!','Flippers dead until the ball drains — no bonus',4);sfx.tilt();
+    burst(ball.x,ball.y,'#ff5a3c',24);
+  }else if(G.nudges.length===2){
+    setMsg('⚠ TILT WARNING','One more nudge and she tilts, cadet',1.8);sfx.wall();
+  }else{
+    setMsg('NUDGE','Careful — the tilt bob is swinging',1.2);
+  }
 }
+/* ---- shake the device to nudge (DeviceMotion; iOS needs permission) ---- */
+var shakeOn=false,lastShake=0,lastAcc=null;
+function onMotion(e){
+  if(!shakeOn||G.state!=='play'||G.tilted)return;
+  var a=e.acceleration;
+  if(!a||a.x==null){a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+    if(lastAcc){
+      var dx=a.x-lastAcc.x,dy=a.y-lastAcc.y,dz=a.z-lastAcc.z;
+      lastAcc={x:a.x,y:a.y,z:a.z};
+      if(Math.sqrt(dx*dx+dy*dy+dz*dz)>16&&Date.now()-lastShake>800){
+        lastShake=Date.now();nudge(dx>=0?1:-1,true);
+      }
+    }else lastAcc={x:a.x,y:a.y,z:a.z};
+    return;
+  }
+  var mag=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z);
+  if(mag>20&&Date.now()-lastShake>800){
+    lastShake=Date.now();nudge(a.x>=0?1:-1,true);
+  }
+}
+function enableShake(){
+  var btn=document.getElementById('btnShake');
+  function start(){
+    if(!shakeOn){shakeOn=true;window.addEventListener('devicemotion',onMotion)}
+    btn.textContent='📳 SHAKE ON';
+    setMsg('SHAKE NUDGE ON','Shake the phone to free a stuck ball — easy, cadet',2.6);
+  }
+  ensureAudio();
+  if(typeof DeviceMotionEvent!=='undefined'&&
+     typeof DeviceMotionEvent.requestPermission==='function'){
+    DeviceMotionEvent.requestPermission().then(function(r){
+      if(r==='granted')start();
+      else setMsg('SHAKE BLOCKED','Motion permission denied — the TILT button still works',3);
+    }).catch(function(){setMsg('SHAKE BLOCKED','Motion permission denied — the TILT button still works',3)});
+  }else if(typeof DeviceMotionEvent!=='undefined'){
+    start();
+  }else{
+    setMsg('NO MOTION SENSOR','Use the TILT button or X / . keys to nudge',3);
+  }
+}
+document.getElementById('btnShake').addEventListener('click',enableShake);
+/* ---- mid-screen TILT button (PC + phone): press it, it disappears ---- */
+document.getElementById('tiltBtn').addEventListener('pointerdown',function(e){
+  e.preventDefault();e.stopPropagation();
+  this.hidden=true;G.tiltBtnCd=time+3;G.slowT=0;
+  nudge(ball.x<320?1:-1,true);
+});
 var keys={};
 window.addEventListener('keydown',function(e){
   var k=e.key.toLowerCase();
