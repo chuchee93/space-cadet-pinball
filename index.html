@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pinball">
-<link rel="manifest" href="manifest.json?v=1.2.1">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.2.1">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.2.1">
+<link rel="manifest" href="manifest.json?v=1.3.0">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.0">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.0">
 <script>
 // Self-update: check version.json on start/foreground, swap in place preserving localStorage
-(function(){var V="1.2.1";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
+(function(){var V="1.3.0";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
 </script>
 
 <title>Space Cadet Pinball</title>
@@ -233,7 +233,7 @@
       <div class="stats">
         <div class="stat"><label>BALL</label><span id="stBall">1 / 3</span></div>
         <div class="stat"><label>RANK</label><span id="stRank">CADET</span></div>
-        <div class="stat"><label>BONUS</label><span id="stBonus">1&times;</span></div>
+        <div class="stat"><label>MULT</label><span id="stBonus">1&times;</span></div>
         <div class="stat"><label>BEST</label><span id="stBest" class="hot">0</span></div>
       </div>
       <div id="missionLine"></div>
@@ -246,12 +246,13 @@
       </div>
       <div id="help">
         <h3>FLIGHT CONTROLS</h3>
-        <b>Z</b> left flipper &nbsp; <b>/</b> right flipper<br>
+        <b>A</b> left flipper &nbsp; <b>D</b> right flipper<br>
         <b>SPACE</b> hold &amp; release the plunger<br>
-        <b>X</b> / <b>.</b> nudge the table (easy, cadet) &mdash; three nudges in four seconds tilts and kills the flippers<br>
+        <b>Q</b> / <b>E</b> nudge left / right (easy, cadet) &mdash; three nudges in four seconds tilts and kills the flippers<br>
+        Original keys work too: <b>Z</b> / <b>/</b> flippers, <b>X</b> / <b>.</b> table bumps, <b>&uarr;</b> bottom bump<br>
         Ball stuck? The <b>TILT TABLE</b> button appears mid-screen, or shake your phone (📳 SHAKE)<br>
         <b>P</b> pause &nbsp; <b>N</b> new game &nbsp; <b>M</b> sound<br>
-        Complete missions to climb from Cadet to Fleet Admiral. Light all three top lanes to raise your bonus multiplier &mdash; the flippers move the lit lanes.
+        Hit a yellow mission target above the left rebound to request a mission (all three = the special mission), then shoot the launch ramp to accept it. Fill the 18 progress lights to rise from Cadet to Fleet Admiral. Soft-launch for a skill shot: light three deployment lamps and let the ball fall back for 75,000.
       </div>
     </div>
   </aside>
@@ -406,10 +407,24 @@ var bumpers=[
   {x:148,y:668,r:22,c:'#d92b20',flash:0,cd:0},
   {x:84,y:714,r:22,c:'#2456d6',flash:0,cd:0,soft:true}
 ];
-var drops=[{x:222,y:528},{x:295,y:548},{x:368,y:528}].map(function(d){d.up=true;d.flash=0;return d});
-var fuelT=[{x:56,y:768},{x:56,y:810}].concat([{x:218,y:772}]).map(function(t,i){t.lit=false;t.cd=0;t.flash=0;t.bank='fuel';t.i=i;return t});
-var missionT=[{x:534,y:596},{x:534,y:664},{x:534,y:732}].map(function(t,i){t.lit=false;t.cd=0;t.flash=0;t.bank='mission';t.i=i;return t});
-var standups=fuelT.concat(missionT);
+/* drop-target banks: medal (centre), field multiplier (upper left), booster (far right) */
+function dropBank(pts,bank){return pts.map(function(d,i){d.up=true;d.flash=0;d.bank=bank;d.i=i;return d})}
+var drops=dropBank([{x:222,y:528},{x:295,y:548},{x:368,y:528}],'medal');
+var multDrops=dropBank([{x:164,y:424},{x:202,y:450},{x:240,y:476}],'mult');
+var boosterDrops=dropBank([{x:522,y:786},{x:522,y:834},{x:522,y:882}],'booster');
+var allDrops=drops.concat(multDrops,boosterDrops);
+/* spot targets: mission (above left rebound), hazard banks (kick relight), fuel pod (upper left) */
+function spotBank(pts,bank){return pts.map(function(t,i){t.lit=false;t.cd=0;t.flash=0;t.bank=bank;t.i=i;return t})}
+var missionT=spotBank([{x:205,y:715},{x:240,y:692},{x:275,y:715}],'mission');
+var hazardL=spotBank([{x:56,y:736},{x:56,y:788},{x:56,y:840}],'hazardL');
+var hazardR=spotBank([{x:534,y:596},{x:534,y:664},{x:534,y:732}],'hazardR');
+var fuelT=spotBank([{x:50,y:196},{x:50,y:292},{x:162,y:306}],'fuel');
+var standups=missionT.concat(hazardL,hazardR,fuelT);
+/* wormholes: yellow / red / green, entered in that order for the Secret Mission */
+var wormholes=[{x:466,y:356,c:'#ffd75e',name:'yellow',cd:0},{x:168,y:596,c:'#ff5a3c',name:'red',cd:0},{x:424,y:712,c:'#54e08a',name:'green',cd:0}];
+var flagL={x:84,y:438,angle:0,vel:0,cd:0,tick:0};   /* fuel-chute flag (spinner is the hyperspace flag) */
+var DEPLOY_Y=[902,764,626,488,350,224];              /* six deployment (skill-shot) lamps, bottom to top */
+var SKILL_PTS=[15000,30000,75000,30000,15000,7500];
 var lanes=[{x:195,y:152,lit:false,cd:0},{x:295,y:140,lit:false,cd:0},{x:395,y:152,lit:false,cd:0}];
 var spinner={x:534,y:392,angle:0,vel:0,cd:0,tick:0};
 var saucer={x:295,y:648,r:25,cd:0,glow:0};
@@ -432,9 +447,9 @@ function spline(pts,samples){
   var len=0;for(var k=1;k<out.length;k++)len+=dist(out[k-1][0],out[k-1][1],out[k][0],out[k][1]);
   return {pts:out,len:len};
 }
-var rampL={name:'WORMHOLE RAMP',mouth:{x:136,y:510},exit:{x:121,y:842,vx:0,vy:520},
+var rampL={name:'LAUNCH RAMP',mouth:{x:136,y:510},exit:{x:121,y:842,vx:0,vy:520},
   path:spline([[136,510],[128,444],[92,398],[74,336],[104,282],[172,268],[218,300],[212,362],[156,396],[96,404],[64,470],[56,610],[66,750],[121,842]])};
-var rampR={name:'HYPERSPACE RAMP',mouth:{x:475,y:478},exit:{x:469,y:842,vx:0,vy:520},
+var rampR={name:'HYPERSPACE CHUTE',mouth:{x:475,y:478},exit:{x:469,y:842,vx:0,vy:520},
   path:spline([[475,478],[514,402],[536,306],[524,216],[478,172],[436,196],[452,258],[520,322],[538,460],[534,660],[512,780],[469,842]])};
 function pathAt(path,d){
   var pts=path.pts,acc=0;
@@ -447,18 +462,33 @@ function pathAt(path,d){
 }
 
 /* ================= game state ================= */
-var RANKS=['CADET','ENSIGN','LIEUTENANT','COMMANDER','CAPTAIN','ADMIRAL','FLEET ADMIRAL'];
-var MISSIONS=[
-  {name:'LAUNCH TRAINING',task:'Hit the pop bumpers',type:'bumper',need:8,award:150000},
-  {name:'RE-ENTRY',task:'Light all three top lanes',type:'lanes',need:1,award:200000},
-  {name:'SATELLITE REPAIR',task:'Drop the whole target bank',type:'drops',need:1,award:250000},
-  {name:'FUEL RUN',task:'Hit the fuel targets',type:'fuel',need:6,award:300000},
-  {name:'WORMHOLE SURVEY',task:'Ride the ramps',type:'ramp',need:3,award:400000},
-  {name:'ASTEROID PATROL',task:'Hit the patrol targets',type:'mission',need:6,award:500000},
-  {name:'RESCUE MISSION',task:'Dock in the wormhole',type:'saucer',need:2,award:650000},
-  {name:'COMET CHASE',task:'Spin the comet spinner',type:'spinner',need:36,award:800000},
-  {name:'FLEET COMMAND',task:'Hit the pop bumpers',type:'bumper',need:20,award:1000000}
+var RANKS=['CADET','ENSIGN','LIEUTENANT','CAPTAIN','LT COMMANDER','COMMANDER','COMMODORE','ADMIRAL','FLEET ADMIRAL'];
+/* Authentic mission sets by rank tier; the 4th is the special mission,
+   requested by lighting all three mission targets. */
+var MISSION_SETS=[
+ [{name:'LAUNCH TRAINING',task:'Send the ball up the launch ramp 3 times',type:'launchRamp',need:3,award:500000,lights:6},
+  {name:'RE-ENTRY TRAINING',task:'Send the ball through the re-entry lanes 3 times',type:'reentry',need:3,award:500000,lights:6},
+  {name:'TARGET PRACTICE',task:'Hit the attack bumpers 8 times',type:'bumper',need:8,award:500000,lights:6},
+  {name:'SCIENCE MISSION',task:'Hit any 9 drop targets',type:'drop',need:9,award:750000,lights:9}],
+ [{name:'BUG HUNT',task:'Hit 7 marked spot targets',type:'spot',need:7,award:750000,lights:7},
+  {name:'RESCUE MISSION',task:'Upgrade the flags (booster bank), then hit the hyperspace kickout',type:'rescue',need:2,award:750000,lights:7},
+  {name:'ALIEN MENACE',task:'Upgrade the attack bumpers, then hit them 12 times',type:'alien',need:12,award:750000,lights:7},
+  {name:'SECRET MISSION',task:'Enter the yellow, red, then green wormhole',type:'secret',need:3,award:1500000,lights:10}],
+ [{name:'STRAY COMET',task:'Light the right hazard bank, then hit the hyperspace kickout',type:'comet',need:2,award:1000000,lights:8},
+  {name:'SPACE RADIATION',task:'Light the left hazard bank, then enter any wormhole',type:'radiation',need:2,award:1000000,lights:8},
+  {name:'BLACK HOLE THREAT',task:'Upgrade engines on the launch ramp, then enter the black hole',type:'blackholeM',need:2,award:1000000,lights:8},
+  {name:'COSMIC PLAGUE',task:'Spin the flags 75 turns',type:'flag',need:75,award:1750000,lights:11}],
+ [{name:'SATELLITE RETRIEVAL',task:'Hit the fuel-pod bumper 9 times',type:'fuelBumper',need:9,award:1250000,lights:9},
+  {name:'RECON MISSION',task:'Pass through out, return or bonus lanes 15 times',type:'lane',need:15,award:1250000,lights:9},
+  {name:'DOOMSDAY MACHINE',task:'Pass through either out lane 3 times',type:'outlane',need:3,award:1250000,lights:9},
+  {name:'TIME WARP',task:'Hit the rebounds 25 times, then choose: launch ramp = rank up, hyperspace = rank down',type:'timewarp',need:25,award:2000000,lights:12}],
+ [{name:'SECRET MISSION',task:'Enter the yellow, red, then green wormhole',type:'secret',need:3,award:1500000,lights:10},
+  {name:'COSMIC PLAGUE',task:'Spin the flags 75 turns',type:'flag',need:75,award:1750000,lights:11},
+  {name:'TIME WARP',task:'Hit the rebounds 25 times, then choose your warp',type:'timewarp',need:25,award:2000000,lights:12},
+  {name:'MAELSTROM',task:'Drops, spots, lanes, fuel chute, launch ramp, flag, wormhole, hyperspace',type:'maelstrom',need:8,award:5000000,lights:18}]
 ];
+function missionSet(){var r=G.rank;return MISSION_SETS[r===0?0:r<=2?1:r<=4?2:r<=6?3:4]}
+function curMission(){return missionSet()[G.missionIdx]}
 var G=null,best=0;
 var ball={x:587,y:1042,vx:0,vy:0,r:13,trail:[]};
 var flippers=[
@@ -467,15 +497,17 @@ var flippers=[
 ];
 var particles=[],floaters=[],msgTimer=0,time=0;
 
-function rankName(){return RANKS[Math.min(RANKS.length-1,Math.floor(G.missionsDone*0.75+(G.missionsDone?0.4:0)))]}
+function rankName(){return RANKS[G.rank]}
 function setMsg(m,sub,hold){
   document.getElementById('message').textContent=m;
   document.getElementById('messageSub').textContent=sub||'';
   msgTimer=hold==null?2.6:hold;
 }
 function missionHint(){
-  var m=MISSIONS[G.mission%MISSIONS.length];
-  setMsg(m.name,m.task+'  ·  '+Math.min(G.progress,m.need)+' / '+m.need,9999);
+  var m=curMission();
+  if(G.missionState==='active')setMsg(m.name,m.task+'  ·  '+Math.min(G.progress,m.need)+' / '+m.need,9999);
+  else if(G.missionState==='requested')setMsg(m.name+' SELECTED','Shoot the launch ramp to accept the mission',9999);
+  else setMsg('REQUEST A MISSION','Hit a yellow mission target above the left rebound',9999);
 }
 function refreshPanel(){
   document.getElementById('score').textContent=fmt(G.score);
@@ -483,18 +515,21 @@ function refreshPanel(){
   document.getElementById('stRank').textContent=rankName();
   document.getElementById('stBonus').textContent=G.mult+'×';
   document.getElementById('stBest').textContent=fmt(Math.max(best,G.score));
-  var m=MISSIONS[G.mission%MISSIONS.length];
-  document.getElementById('missionLine').innerHTML='<b>MISSION</b> '+m.name+' ('+Math.min(G.progress,m.need)+'/'+m.need+') — '+m.task;
+  var m=curMission();
+  document.getElementById('missionLine').innerHTML='<b>'+(G.missionState==='active'?'MISSION':G.missionState==='requested'?'SELECTED':'REQUEST')+'</b> '+m.name+' ('+Math.min(G.progress,m.need)+'/'+m.need+') — '+m.task;
   document.getElementById('launchBtn').hidden=!(G.state==='ready');
 }
 function addScore(n,x,y,label){
   if(G.tilted)return;
-  G.score+=n;
-  if(x!=null&&n>=20000)floaters.push({x:x,y:y,text:(label?label+' ':'')+fmt(n),t:0});
-  [1500000,4000000,8000000].forEach(function(th,i){
-    if(G.score>=th&&!G.extraGiven[i]){G.extraGiven[i]=true;G.extraBalls++;setMsg('EXTRA BALL!','Fleet command salutes you, cadet',3);sfx.extra()}
-  });
+  var pts=n*G.mult;                       /* field multiplier multiplies everything */
+  G.score+=pts;
+  if(G.bonusActive)G.bonusPool+=pts;      /* booster stage 2: points feed the bonus */
+  if(G.jackpotActive)G.jackpotPool+=pts;  /* booster stage 3: points feed the jackpot */
+  if(x!=null&&pts>=10000)floaters.push({x:x,y:y,text:(label?label+' ':'')+fmt(pts),t:0});
   refreshPanel();
+}
+function awardExtraBall(why){
+  G.extraBalls++;setMsg('EXTRA BALL!',why||'Fleet command salutes you, cadet',3);sfx.extra();refreshPanel();
 }
 function burst(x,y,color,n){
   for(var i=0;i<(n||14);i++){
@@ -502,29 +537,81 @@ function burst(x,y,color,n){
     particles.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-60,t:0,life:0.45+Math.random()*0.4,c:color});
   }
 }
-function progress(type,n){
-  var m=MISSIONS[G.mission%MISSIONS.length];
-  if(m.type!==type||G.tilted)return;
-  G.progress+=(n||1);
-  if(G.progress>=m.need){
-    G.missionsDone++;G.mission++;G.progress=0;
-    var award=m.award;
-    setMsg('MISSION COMPLETE!',m.name+'  ·  +'+fmt(award)+'  ·  Rank: '+rankName(),3.6);
-    sfx.fanfare();burst(295,420,'#ffd75e',46);burst(180,300,'#8fd8ff',26);burst(420,300,'#cdb4ff',26);
-    G.bonus+=50000;addScore(award,295,400);
-    if(G.missionsDone%3===0){G.extraBalls++;setTimeout(function(){if(G.state!=='over')setMsg('EXTRA BALL!','Promotion bonus, '+rankName(),3)},900)}
+function completeMission(){
+  var m=curMission();
+  G.missionsDone++;G.missionState='none';G.progress=0;G.stage=0;
+  missionT.forEach(function(t){t.lit=false});
+  setMsg('MISSION COMPLETED!',m.name+'  ·  +'+fmt(m.award)+'  ·  '+m.lights+' progress lights',3.8);
+  sfx.fanfare();burst(295,420,'#ffd75e',46);burst(180,300,'#8fd8ff',26);burst(420,300,'#cdb4ff',26);
+  addScore(m.award,295,400);
+  G.progressLights+=m.lights;
+  if(m.type==='maelstrom'){awardExtraBall('Maelstrom defeated — extra ball and centre post');G.centrePost=true;G.maelstromDone=true}
+  if(G.progressLights>=18){
+    G.progressLights-=18;
+    if(G.rank<8){G.rank++;setTimeout(function(){if(G.state!=='over'){setMsg('PROMOTION!','You are now '+rankName(),3.6);sfx.extra()}},1400)}
+    else G.progressLights=18;
   }
   refreshPanel();
 }
+function progress(ev){
+  if(G.missionState!=='active'||G.tilted)return;
+  var m=curMission(),t=m.type,done=false;
+  function count(n){G.progress+=(n||1);if(G.progress>=m.need)done=true}
+  if(t==='launchRamp'&&ev==='launchRamp')count();
+  else if(t==='reentry'&&ev==='reentry')count();
+  else if(t==='bumper'&&ev==='bumper')count();
+  else if(t==='drop'&&ev==='drop')count();
+  else if(t==='spot'&&ev==='spot')count();
+  else if(t==='flag'&&ev==='flag')count();
+  else if(t==='fuelBumper'&&ev==='fuelBumper')count();
+  else if(t==='lane'&&ev==='lane')count();
+  else if(t==='outlane'&&ev==='outlane')count();
+  else if(t==='rescue'){if(ev==='boosterClear'&&G.stage===0){G.stage=1;G.progress=1;setMsg('FLAGS UPGRADED','Now hit the hyperspace kickout',2.6)}else if(ev==='hyperspace'&&G.stage===1)done=true}
+  else if(t==='alien'){if(ev==='bumperUpgrade'&&G.stage===0){G.stage=1;setMsg('WEAPONS UPGRADED','Hit the attack bumpers 12 times',2.6)}else if(ev==='bumper'&&G.stage===1)count()}
+  else if(t==='secret'){var seq=['wormhole:yellow','wormhole:red','wormhole:green'];if(ev===seq[G.stage]){G.stage++;G.progress=G.stage;if(G.stage>=3)done=true;else setMsg('WORMHOLE '+G.stage+' / 3','Next: the '+['','red','green'][G.stage]+' wormhole',2.4)}}
+  else if(t==='comet'){if(ev==='hazardR'&&G.stage===0){G.stage=1;G.progress=1;setMsg('HAZARD BANK LIT','Now hit the hyperspace kickout',2.6)}else if(ev==='hyperspace'&&G.stage===1)done=true}
+  else if(t==='radiation'){if(ev==='hazardL'&&G.stage===0){G.stage=1;G.progress=1;setMsg('HAZARD BANK LIT','Now enter any wormhole',2.6)}else if(ev.indexOf('wormhole:')===0&&G.stage===1)done=true}
+  else if(t==='blackholeM'){if(ev==='launchRamp'&&G.stage===0){G.stage=1;G.progress=1;setMsg('ENGINES UPGRADED','Now enter the black hole',2.6)}else if(ev==='blackhole'&&G.stage===1)done=true}
+  else if(t==='timewarp'){
+    if(ev==='rebound'&&G.stage===0){count();if(G.progress>=m.need){G.stage=1;G.progress=m.need;setMsg('TIME WARP READY','Launch ramp = forward · Hyperspace = backward',3);done=false}}
+    else if(G.stage===1&&(ev==='launchRamp'||ev==='hyperspace')){
+      if(ev==='launchRamp'){if(G.rank<8)G.rank++;setMsg('TIME WARP FORWARD','Promoted to '+rankName(),3.4)}
+      else{if(G.rank>0)G.rank--;setMsg('TIME WARP BACKWARD','Demoted to '+rankName(),3.4)}
+      G.progressLights=0;done=true;
+    }
+  }
+  else if(t==='maelstrom'){
+    var steps=[['drop',3],['spot',3],['lane',5],['fuelChute',1],['launchRamp',1],['flag',1],['wormhole',1],['hyperspace',1]];
+    var st=steps[G.stage];
+    if(st&&(ev===st[0]||(st[0]==='wormhole'&&ev.indexOf('wormhole:')===0))){
+      G.stageCount=(G.stageCount||0)+1;
+      if(G.stageCount>=st[1]){G.stage++;G.stageCount=0;G.progress=G.stage;
+        if(G.stage>=steps.length)done=true;
+        else setMsg('MAELSTROM STEP '+(G.stage+1)+' / 8',['','Hit 3 spot targets','Pass 5 lanes','Up the fuel chute','Up the launch ramp','Spin a flag','Enter a wormhole','Hit the hyperspace kickout'][G.stage],2.6);}
+    }
+  }
+  if(done)completeMission();else refreshPanel();
+}
+function requestMission(i){
+  if(G.missionState==='active')return;
+  G.missionIdx=i;G.missionState='requested';G.progress=0;G.stage=0;G.stageCount=0;
+  var m=curMission();
+  setMsg(m.name+' MISSION SELECTED','Launch ramp accepts · '+fmt(m.award)+' · '+m.lights+' progress lights',3);
+  sfx.lane();refreshPanel();
+}
 function newGame(){
   var wasOver=!!(G&&G.state==='over');
-  G={state:'ready',score:0,ballNo:1,extraBalls:0,extraTurn:false,extraGiven:[false,false,false],
-     mult:1,bonus:10000,mission:0,missionsDone:0,progress:0,power:0,charging:false,
-     paused:false,tilted:false,nudges:[],launchAt:0,ballSaveUsed:false,kickback:true,
-     ramp:null,rampD:0,rampSpeed:0,stateT:0,skillLane:Math.floor(Math.random()*3),skillLive:true,
-     dropReset:0,stuckT:0,rampsThisBall:0,startedAt:Date.now()};
+  G={state:'ready',score:0,ballNo:1,extraBalls:0,extraTurn:false,
+     mult:1,multT:0,rank:0,progressLights:0,missionsDone:0,
+     missionIdx:0,missionState:'none',progress:0,stage:0,stageCount:0,
+     power:0,charging:false,paused:false,tilted:false,nudges:[],launchAt:0,
+     redeployUsed:false,kickback:true,kickbackR:true,centrePost:false,extraBallLight:false,
+     bumperLevel:0,engineLevel:0,medalLevel:0,boosterStage:0,flagsUpgraded:false,
+     bonusActive:false,bonusPool:0,bonusHold:false,jackpotActive:false,jackpotPool:0,jackpotShots:0,
+     fuel:100,gravityWell:false,hyperStreak:0,deployLights:0,skillLive:true,lastRampExit:null,lastRampExitT:-99,
+     ramp:null,rampD:0,rampSpeed:0,stateT:0,dropReset:0,stuckT:0,rampsThisBall:0,startedAt:Date.now()};
   lanes.forEach(function(l){l.lit=false});
-  drops.forEach(function(d){d.up=true});
+  allDrops.forEach(function(d){d.up=true});
   standups.forEach(function(t){t.lit=false});
   particles=[];floaters=[];
   flippers.forEach(function(f,i){f.angle=f.rest;f.on=false;f.omega=0;
@@ -532,35 +619,43 @@ function newGame(){
   resetBall();
   if(wasOver){pendingScore=null;savePending()} /* deliberate restart only; init must not wipe a recovered score */
   document.getElementById('overlay').hidden=true;
-  setMsg('CADET, TO YOUR SHIP','Hold the red button to launch',4);
+  setMsg('CADET, TO YOUR SHIP','Hold LAUNCH — soft for a skill shot, full to deploy',4);
   refreshPanel();
 }
 function resetBall(){
   ball.x=587;ball.y=1042;ball.vx=0;ball.vy=0;ball.trail=[];
-  G.state='ready';G.power=0;G.charging=false;G.ramp=null;G.ballSaveUsed=false;
-  G.skillLane=Math.floor(Math.random()*3);G.skillLive=true;G.rampsThisBall=0;G.tilted=false;G.leftLaneT=0;G.hist=[];G.stuckT=0;
+  G.state='ready';G.power=0;G.charging=false;G.ramp=null;G.redeployUsed=false;
+  G.deployLights=0;G.skillLive=true;G.rampsThisBall=0;G.tilted=false;G.leftLaneT=0;G.hist=[];G.stuckT=0;
   refreshPanel();
 }
 function launch(){
   if(G.state!=='ready')return;
-  var p=Math.max(0.52,G.power);
-  ball.vy=-(980+1280*p);ball.vx=0;ball.y=1038;
-  G.state='play';G.launchAt=time;G.power=0;G.charging=false;
+  ball.vy=-(560+1750*G.power);ball.vx=0;ball.y=1038;
+  G.state='play';G.launchAt=time;G.power=0;G.charging=false;G.deployLights=0;
   sfx.launch();refreshPanel();
 }
 function drain(){
   sfx.drain();
-  if(!G.ballSaveUsed&&time-G.launchAt<9&&!G.tilted){
-    G.ballSaveUsed=true;setMsg('BALL SAVED!','Tractor beam has you, cadet',2.6);sfx.saucer();
-    ball.x=587;ball.y=1042;ball.vx=0;ball.vy=0;G.state='ready';G.skillLive=false;refreshPanel();return;
+  if(!G.redeployUsed&&time-G.launchAt<15&&!G.tilted){
+    G.redeployUsed=true;setMsg('REDEPLOY','Drained inside 15 seconds — launch again, cadet',2.6);sfx.saucer();
+    ball.x=587;ball.y=1042;ball.vx=0;ball.vy=0;G.state='ready';G.skillLive=true;G.deployLights=0;refreshPanel();return;
   }
-  G.state='bonus';G.stateT=0;G.bonusTotal=G.tilted?0:G.bonus*G.mult;G.bonusSteps=0;
-  setMsg(G.tilted?'TILT — NO BONUS':'BONUS '+fmt(G.bonus)+' × '+G.mult,G.tilted?'The admiral is not pleased':'Counting your flight pay…',3);
+  if(G.missionState!=='none'){
+    setMsg('MISSION ABORTED',curMission().name+' — request a new mission',2.8);
+    G.missionState='none';G.progress=0;G.stage=0;missionT.forEach(function(t){t.lit=false});
+  }
+  G.hyperStreak=0;
+  G.state='bonus';G.stateT=0;G.bonusSteps=0;
+  G.bonusTotal=(!G.tilted&&G.bonusActive)?25000+G.bonusPool:0;
+  if(G.bonusTotal)setMsg('BONUS AWARDED','+'+fmt(G.bonusTotal),3);
+  else if(G.tilted)setMsg('TILT — NO BONUS','The admiral is not pleased',3);
   refreshPanel();
 }
 function nextBall(){
-  G.score+=G.bonusTotal||0;G.bonus=10000;G.mult=1;G.tilted=false;G.kickback=true;
-  lanes.forEach(function(l){l.lit=false});drops.forEach(function(d){d.up=true});
+  G.score+=G.bonusTotal||0;
+  if(!G.bonusHold){G.bonusPool=0;G.bonusActive=false;G.boosterStage=Math.min(G.boosterStage,1)}
+  G.mult=1;G.multT=0;G.tilted=false;G.fuel=Math.max(G.fuel,60);
+  lanes.forEach(function(l){l.lit=false});allDrops.forEach(function(d){d.up=true});
   if(G.extraBalls>0){G.extraBalls--;G.extraTurn=true;setMsg('EXTRA BALL','Same cadet, another ship',3)}
   else if(G.ballNo>=3&&!G.extraTurn){gameOver();return}
   else{
@@ -579,7 +674,7 @@ function gameOver(){
   document.getElementById('ovScore').textContent=fmt(G.score)+'  ·  '+rankName();
   document.getElementById('ovText').textContent=G.missionsDone?
     'You completed '+G.missionsDone+' mission'+(G.missionsDone===1?'':'s')+' and earned the rank of '+rankName()+'. The fleet awaits your next flight.':
-    'Every admiral started somewhere, cadet. Light the top lanes, ride the wormhole, and watch the outlanes.';
+    'Every admiral started somewhere, cadet. Request a mission, accept it on the launch ramp, and watch the out lanes.';
   document.getElementById('overlay').hidden=false;
   document.getElementById('lbForm').style.display=G.score>=1000?'flex':'none';
   document.getElementById('lbMsg').textContent='';
@@ -643,63 +738,124 @@ function collideFlipper(f){
   }
 }
 function sensors(dt){
-  /* top rollover lanes */
+  /* deployment chute: count lit lamps on the way up; a soft launch that
+     falls back is ejected into the field for a skill shot */
+  if(G.skillLive&&ball.x>562){
+    DEPLOY_Y.forEach(function(y,i){if(ball.y<y&&G.deployLights<i+1){G.deployLights=i+1;sfx.spinner()}});
+    if(ball.vy>120&&ball.y>300){
+      G.skillLive=false;
+      if(G.deployLights>=1){
+        var pts=SKILL_PTS[G.deployLights-1];
+        setMsg('SKILL SHOT!','+'+fmt(pts)+'  ·  '+G.deployLights+' deployment light'+(G.deployLights>1?'s':''),3);
+        addScore(pts,520,300);sfx.fanfare();burst(530,320,'#ffd75e',30);
+        ball.x=469;ball.y=806;ball.vx=0;ball.vy=340;   /* ejected onto the table */
+      }
+    }
+  }
+  if(ball.x<556)G.skillLive=false;
+  /* re-entry lanes: light all three to upgrade the attack bumpers */
   lanes.forEach(function(l,i){
     l.cd-=dt;
     if(l.cd<=0&&dist(ball.x,ball.y,l.x,l.y)<27){
-      l.cd=0.9;
-      if(G.skillLive&&time-G.launchAt<7){
-        G.skillLive=false;
-        if(i===G.skillLane){setMsg('SKILL SHOT!','+100,000 — textbook launch, cadet',3);addScore(100000,l.x,l.y-10);sfx.fanfare();burst(l.x,l.y,'#ffd75e',30)}
-      }
-      if(!l.lit){l.lit=true;sfx.lane();addScore(5000);G.bonus+=5000}
-      else addScore(1000);
+      l.cd=0.9;progress('reentry');
+      if(!l.lit){l.lit=true;sfx.lane();addScore(1000)}
+      else addScore(500);
       if(lanes.every(function(a){return a.lit})){
         lanes.forEach(function(a){a.lit=false});
-        G.mult=Math.min(5,G.mult+1);
-        setMsg('BONUS '+G.mult+'×','Top lanes complete',2.6);sfx.saucer();
-        addScore(25000,295,120);progress('lanes');
+        if(G.bumperLevel<3){G.bumperLevel++;setMsg('ATTACK BUMPERS UPGRADED',['','Green','Yellow','Red'][G.bumperLevel]+' weapons — bigger points',2.6);progress('bumperUpgrade')}
+        else setMsg('WEAPONS AT MAXIMUM','Red attack bumpers',2.2);
+        sfx.saucer();addScore(5000,295,120);
       }
       refreshPanel();
     }
   });
-  /* return + out lanes */
+  /* return lanes 2,500 · out lanes 10,000 · bonus lane collects lit bonus */
   if(G.laneCd==null)G.laneCd=0;G.laneCd-=dt;
   if(G.laneCd<=0&&ball.vy>60){
     if(ball.y>800&&ball.y<880&&((ball.x>104&&ball.x<140)||(ball.x>450&&ball.x<486))){
-      G.laneCd=0.8;addScore(5000);G.bonus+=5000;sfx.lane();
-    }else if(ball.y>800&&ball.y<880&&(ball.x<92||ball.x>498)&&ball.x<556){
-      G.laneCd=0.8;addScore(10000,ball.x,ball.y);sfx.lane();
+      G.laneCd=0.8;addScore(2500);sfx.lane();progress('lane');
+      if(ball.x<200){ /* bonus lane: refuel + collect bonus if lit */
+        G.fuel=Math.min(100,G.fuel+25);
+        if(G.bonusActive&&G.bonusPool>0){var b=25000+G.bonusPool;G.bonusPool=0;setMsg('BONUS AWARDED','+'+fmt(b)+' through the bonus lane',2.8);addScore(b,121,800);sfx.fanfare()}
+      }
+    }else if(ball.y>800&&ball.y<880&&(ball.x<92||(ball.x>498&&ball.x<556))){
+      G.laneCd=0.8;addScore(10000,ball.x,ball.y);sfx.lane();progress('lane');progress('outlane');
+      if(G.extraBallLight){G.extraBallLight=false;awardExtraBall('Extra-ball lane — well flown, cadet')}
     }
   }
-  /* kickback in the left outlane */
+  /* fuel chute lights (left lane on the way up) */
+  if(ball.x<92&&ball.y>430&&ball.y<560&&ball.vy<-200&&(G.fuelCd||0)<time){
+    G.fuelCd=time+2;G.fuel=Math.min(100,G.fuel+20);progress('fuelChute');
+    setMsg('REFUELLED','Fuel +20',1.4);sfx.lane();
+  }
+  /* kickers: left launches up the fuel chute, right over the re-entry lanes */
   if(G.kickback&&ball.x<96&&ball.y>895&&ball.y<1045&&ball.vy>-250){
     G.kickback=false;ball.x=Math.min(ball.x,72);ball.vx=175;ball.vy=-1450;G.leftLaneT=0;
-    setMsg('KICKBACK!','Not today, gravity',2.2);sfx.kickback();burst(ball.x,ball.y,'#8fd8ff',20);addScore(10000);
+    setMsg('KICKER!','Up the fuel chute',2);sfx.kickback();burst(ball.x,ball.y,'#8fd8ff',20);addScore(5000);
   }
-  /* spinner */
-  spinner.cd-=dt;
-  if(spinner.cd<=0&&dist(ball.x,ball.y,spinner.x,spinner.y)<30&&Math.abs(ball.vy)>240){
-    spinner.cd=0.5;spinner.vel=clamp(Math.abs(ball.vy)/26,14,46)*(ball.vy<0?1:-1);
-    addScore(5000);setMsg('COMET SPINNER','',1.2);
+  if(G.kickbackR&&ball.x>500&&ball.x<556&&ball.y>920&&ball.y<1045&&ball.vy>-250){
+    G.kickbackR=false;ball.x=524;ball.vx=-430;ball.vy=-1520;
+    setMsg('KICKER!','Over the re-entry lanes',2);sfx.kickback();burst(ball.x,ball.y,'#8fd8ff',20);addScore(5000);
   }
-  /* ramp mouths */
+  /* flags (hyperspace + fuel chute) */
+  [spinner,flagL].forEach(function(fl){
+    fl.cd-=dt;
+    if(fl.cd<=0&&dist(ball.x,ball.y,fl.x,fl.y)<30&&Math.abs(ball.vy)>240){
+      fl.cd=0.5;fl.vel=clamp(Math.abs(ball.vy)/26,14,46)*(ball.vy<0?1:-1);
+    }
+  });
+  /* ramps: launch ramp accepts missions; hyperspace builds the streak */
   [rampL,rampR].forEach(function(r){
     if(G.state==='play'&&ball.vy<-330&&Math.abs(ball.x-r.mouth.x)<30&&Math.abs(ball.y-r.mouth.y)<34){
       G.state='ramp';G.ramp=r;G.rampD=0;G.rampSpeed=clamp(Math.abs(ball.vy)*0.92,620,1080);
       G.rampsThisBall++;
-      var pts=25000*G.rampsThisBall;
-      setMsg(r.name,'+'+fmt(pts)+(G.rampsThisBall>1?'  ·  combo ×'+G.rampsThisBall:''),2.4);
-      addScore(pts,r.mouth.x,r.mouth.y-16);G.bonus+=10000;sfx.ramp();progress('ramp');
+      var reflex=(G.lastRampExit===r&&time-G.lastRampExitT<2.6);
+      var pts=10000;
+      if(r===rampL){
+        if(G.missionState==='requested'){
+          G.missionState='active';G.progress=0;G.stage=0;G.stageCount=0;
+          setMsg(curMission().name+' MISSION ACCEPTED',curMission().task,3.2);addScore(30000,r.mouth.x,r.mouth.y-16);sfx.fanfare();
+        }else{setMsg('LAUNCH RAMP','+'+fmt(reflex?25000:pts)+(reflex?'  ·  REFLEX SHOT!':''),2.2);addScore(reflex?25000:pts,r.mouth.x,r.mouth.y-16)}
+        if(G.engineLevel<3&&(G.launchLaneCount=(G.launchLaneCount||0)+1)>=1){/* engines upgrade via launch lanes below */}
+        progress('launchRamp');
+      }else{
+        G.hyperStreak++;
+        setMsg('HYPERSPACE CHUTE','+'+fmt(reflex?25000:pts)+(reflex?'  ·  REFLEX SHOT!':'')+'  ·  streak '+G.hyperStreak,2.2);
+        addScore(reflex?25000:pts,r.mouth.x,r.mouth.y-16);
+        if(G.jackpotActive){
+          G.jackpotShots++;
+          if(G.jackpotShots>=2){var j=20000+G.jackpotPool;G.jackpotPool=0;G.jackpotShots=0;G.jackpotActive=false;
+            setMsg('JACKPOT AWARDED','+'+fmt(j),3.2);addScore(j,r.mouth.x,r.mouth.y-30);sfx.fanfare()}
+          else setMsg('JACKPOT ARMED','One more hyperspace shot collects',2.4);
+        }
+        if(G.hyperStreak===2&&!G.centrePost){G.centrePost=true;setMsg('CENTRE POST ON','Hyperspace streak — drain guard up',2.6)}
+        if(G.hyperStreak===3&&!G.extraBallLight){G.extraBallLight=true;setMsg('EXTRA BALL LIT','Roll an out lane to collect',2.6)}
+        if(G.hyperStreak>=5&&!G.gravityWell){G.gravityWell=true;setMsg('GRAVITY WELL ACTIVATED','Gravity bends to the centre of the table',3.4);sfx.fanfare()}
+        progress('hyperspace');
+      }
+      sfx.ramp();
     }
   });
-  /* wormhole saucer */
+  /* wormholes */
+  wormholes.forEach(function(w){
+    w.cd-=dt;
+    if(G.state==='play'&&w.cd<=0&&dist(ball.x,ball.y,w.x,w.y)<19&&Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy)<950){
+      G.state='wormhole';G.stateT=0;G.wormhole=w;ball.x=w.x;ball.y=w.y;ball.vx=0;ball.vy=0;
+      setMsg(w.name.toUpperCase()+' WORMHOLE','+10,000',2);addScore(10000,w.x,w.y-26);sfx.saucer();
+      burst(w.x,w.y,w.c,26);progress('wormhole:'+w.name);
+    }
+  });
+  /* black hole knockout / gravity well centre */
   saucer.cd-=dt;
   if(G.state==='play'&&saucer.cd<=0&&dist(ball.x,ball.y,saucer.x,saucer.y)<21&&Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy)<1150){
     G.state='saucer';G.stateT=0;ball.x=saucer.x;ball.y=saucer.y;ball.vx=0;ball.vy=0;saucer.glow=1;
-    setMsg('WORMHOLE DOCKED','+50,000  ·  stand by for eject',2.4);
-    addScore(50000,saucer.x,saucer.y-30);G.bonus+=15000;sfx.saucer();burst(saucer.x,saucer.y,'#54e0d4',30);
-    progress('saucer');
+    if(G.gravityWell){
+      G.gravityWell=false;G.hyperStreak=0;
+      setMsg('GRAVITY WELL!','+50,000  ·  gravity normalized',3);addScore(50000,saucer.x,saucer.y-30);sfx.fanfare();
+    }else{
+      setMsg('BLACK HOLE KNOCKOUT','+5,000  ·  stand by for eject',2.2);addScore(5000,saucer.x,saucer.y-30);sfx.saucer();
+    }
+    burst(saucer.x,saucer.y,'#54e0d4',30);progress('blackhole');
   }
 }
 function physics(dt){
@@ -710,6 +866,10 @@ function physics(dt){
     if(Math.random()<0.6)particles.push({x:ball.x,y:ball.y+8,vx:(Math.random()-0.5)*40,vy:50,t:0,life:0.4,c:'#9fd0ff'});
     if(G.rampD>=G.ramp.path.len){
       ball.x=G.ramp.exit.x;ball.y=G.ramp.exit.y;ball.vx=G.ramp.exit.vx;ball.vy=G.ramp.exit.vy;
+      G.lastRampExit=G.ramp;G.lastRampExitT=time;
+      if(G.ramp===rampL){ /* launch lanes: each pass upgrades the launch bumpers */
+        if(G.engineLevel<3){G.engineLevel++;setMsg('ENGINES UPGRADED',['','Green','Yellow','Red'][G.engineLevel]+' launch bumpers',2.2)}
+      }
       G.state='play';G.ramp=null;sfx.lane();
     }
     return;
@@ -723,11 +883,26 @@ function physics(dt){
     }
     return;
   }
+  if(G.state==='wormhole'){
+    G.stateT+=dt;
+    if(G.stateT>0.85){
+      G.state='play';G.wormhole.cd=1.4;
+      var a=-Math.PI/2+(Math.random()-0.5)*1.5;
+      ball.vx=Math.cos(a)*520;ball.vy=Math.sin(a)*820;sfx.eject();
+    }
+    return;
+  }
   if(G.state!=='play')return;
 
   var steps=4,h=dt/steps;
   for(var s=0;s<steps;s++){
     ball.vy+=1380*h;
+    if(G.gravityWell){ /* gravity bends toward the centre of the table */
+      var gx=295-ball.x,gy=648-ball.y,gd=Math.sqrt(gx*gx+gy*gy)||1;
+      var pull=clamp(90000/Math.max(gd,60),120,760);
+      ball.vx+=gx/gd*pull*h;ball.vy+=(gy/gd*pull-620)*h;
+    }
+    if(G.centrePost)collideCircle({x:295,y:1042,r:8},0.65);
     var drag=Math.exp(-0.13*h);ball.vx*=drag;ball.vy*=drag;
     var sp=Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
     if(sp>2250){ball.vx*=2250/sp;ball.vy*=2250/sp}
@@ -742,7 +917,7 @@ function physics(dt){
         wd.cd=0.22;
         var sl=wd.kind==='slingL'?slingL:slingR;sl.flash=1;
         ball.vx+=n.nx*560;ball.vy+=n.ny*560-90;
-        sfx.sling();addScore(5000);burst(n.cx,n.cy,'#ffd75e',8);
+        sfx.sling();addScore(500);progress('rebound');burst(n.cx,n.cy,'#ffd75e',8);
       }else if(vn<-520&&wd.cd<=0){wd.cd=0.15;sfx.wall()}
     });
     posts.forEach(function(p){var c=collideCircle(p,p.rest);if(c&&c.vn<-420)sfx.wall()});
@@ -754,22 +929,42 @@ function physics(dt){
         var out=ball.vx*c.nx+ball.vy*c.ny;
         var want=b.main?720:(b.soft?330:600);
         if(out<want){ball.vx+=(want-out)*c.nx;ball.vy+=(want-out)*c.ny}
-        if(b.main){sfx.bumper();addScore(5000);G.bonus+=2000;progress('bumper')}
-        else{sfx.mini();addScore(3000)}
+        if(b.main){sfx.bumper();addScore([500,1000,2000,5000][G.bumperLevel]);progress('bumper')}
+        else{sfx.mini();addScore([500,1000,2000,5000][G.engineLevel]);
+          if(b.x<140&&b.y<300)progress('fuelBumper')}
         burst(ball.x,ball.y,b.main?'#ffd75e':'#cdb4ff',10);
       }
     });
-    drops.forEach(function(d){
+    allDrops.forEach(function(d){
       if(!d.up)return;
       var n=collideSegment({x1:d.x-19,y1:d.y,x2:d.x+19,y2:d.y},ball.r,5);
       if(n){
         var vn=bounce(n,0.5);
         if(Math.abs(vn)>90){
-          d.up=false;d.flash=1;sfx.drop();addScore(10000,d.x,d.y-14);G.bonus+=5000;
+          d.up=false;d.flash=1;sfx.drop();progress('drop');
+          var bank=d.bank==='medal'?drops:d.bank==='mult'?multDrops:boosterDrops;
+          addScore(d.bank==='medal'?1500:500,d.x,d.y-14);
           burst(d.x,d.y,'#ffd75e',16);
-          if(drops.every(function(a){return !a.up})){
-            setMsg('TARGET BANK DOWN!','+75,000  ·  satellite repaired',2.8);
-            addScore(75000,295,500);G.dropReset=1.4;sfx.fanfare();progress('drops');
+          if(bank.every(function(a){return !a.up})){
+            setTimeout(function(){bank.forEach(function(a){a.up=true})},900);
+            if(d.bank==='medal'){
+              G.medalLevel++;
+              if(G.medalLevel===1){setMsg('LEVEL 1 COMMENDATION','+10,000',2.6);addScore(10000,295,500)}
+              else if(G.medalLevel===2){setMsg('LEVEL 2 COMMENDATION','+50,000',2.6);addScore(50000,295,500)}
+              else{G.medalLevel=0;awardExtraBall('Level 3 commendation — extra ball')}
+              sfx.fanfare();
+            }else if(d.bank==='mult'){
+              var levels=[2,3,5,10],idx=levels.indexOf(G.mult);
+              G.mult=levels[Math.min(3,idx+1)];G.multT=60;
+              setMsg('FIELD MULTIPLIER '+G.mult+'×','All points multiplied for 60 seconds',2.8);sfx.saucer();addScore(1500,202,420);
+            }else{ /* booster bank cycle */
+              G.boosterStage=Math.min(4,G.boosterStage+1);
+              if(G.boosterStage===1){G.flagsUpgraded=true;setMsg('FLAGS UPGRADED','2,500 points per flag rotation',2.8)}
+              else if(G.boosterStage===2){G.bonusActive=true;setMsg('BONUS ACTIVATED','Scoring now feeds the bonus',2.8)}
+              else if(G.boosterStage===3){G.jackpotActive=true;G.jackpotShots=0;setMsg('JACKPOT ACTIVATED','Scoring feeds the jackpot — hyperspace twice collects',3)}
+              else{G.bonusHold=true;setMsg('BONUS HOLD','The bonus survives the drain',2.8)}
+              addScore(5000,522,740);sfx.fanfare();progress('boosterClear');
+            }
           }
         }
       }
@@ -778,15 +973,23 @@ function physics(dt){
       t.cd-=h;
       var c=collideCircle({x:t.x,y:t.y,r:13},0.6);
       if(c&&t.cd<=0&&Math.abs(c.vn)>70){
-        t.cd=0.45;t.flash=1;sfx.target();addScore(10000,t.x,t.y-16);G.bonus+=5000;
-        burst(t.x,t.y,t.bank==='fuel'?'#ffb03a':'#54e0d4',12);
-        t.lit=true;progress(t.bank);
-        var bank=t.bank==='fuel'?fuelT:missionT;
-        if(bank.every(function(a){return a.lit})){
-          bank.forEach(function(a){a.lit=false});
-          if(t.bank==='fuel'){G.kickback=true;setMsg('FUEL TANKS FULL','+50,000  ·  kickback relit',2.6)}
-          else setMsg('PATROL COMPLETE','+50,000  ·  sector clear',2.6);
-          addScore(50000,t.x,t.y-30);sfx.saucer();
+        t.cd=0.45;t.flash=1;sfx.target();addScore(750,t.x,t.y-16);
+        burst(t.x,t.y,t.bank==='fuel'?'#ffb03a':t.bank==='mission'?'#ffd75e':'#ff8a5e',12);
+        progress('spot');
+        if(t.bank==='mission'){
+          t.lit=true;
+          if(missionT.every(function(a){return a.lit}))requestMission(3);
+          else requestMission(t.i);
+        }else{
+          t.lit=true;
+          var bank=t.bank==='fuel'?fuelT:t.bank==='hazardL'?hazardL:hazardR;
+          if(bank.every(function(a){return a.lit})){
+            bank.forEach(function(a){a.lit=false});
+            if(t.bank==='fuel'){G.fuel=Math.min(100,G.fuel+50);setMsg('FUEL TANKS FULL','Fuel +50',2.4)}
+            else if(t.bank==='hazardL'){G.kickback=true;setMsg('LEFT KICKER OPEN','Hazard bank complete',2.4);progress('hazardL')}
+            else{G.kickbackR=true;setMsg('RIGHT KICKER OPEN','Hazard bank complete',2.4);progress('hazardR')}
+            addScore(5000,t.x,t.y-30);sfx.saucer();
+          }
         }
       }
     });
@@ -794,7 +997,7 @@ function physics(dt){
   }
   sensors(dt);
   /* weak launch rolls home */
-  if(ball.x>566&&ball.y>1006&&Math.abs(ball.vy)<330&&time-G.launchAt>0.7){
+  if(ball.x>566&&ball.y>1006&&Math.abs(ball.vy)<330&&time-G.launchAt>0.7&&G.deployLights===0){
     ball.x=587;ball.y=1042;ball.vx=0;ball.vy=0;G.state='ready';
     setMsg('TOO GENTLE, CADET','Hold the plunger a little longer',2.4);refreshPanel();return;
   }
@@ -1017,12 +1220,18 @@ function drawBase(){
   [121,469].forEach(function(x){
     [806,838].forEach(function(y){arrow(x,y,'rgba(120,220,255,.85)',Math.PI,0.72)});
   });
-  label(c,'WORMHOLE',196,560,11,'#cdb4ff');
+  label(c,'LAUNCH RAMP',196,560,11,'#cdb4ff');
   label(c,'HYPERSPACE',475,576,11,'#9fd0ff');
-  label(c,'FUEL',196,726,11,'#ffb03a');
-  label(c,'PATROL',500,800,11,'#54e0d4');
-  label(c,'DOCK',295,738,11,'#a8ece6');
-  label(c,'KICKBACK',62,900,9.5,'#8fd8ff',Math.PI/2);
+  label(c,'MISSION',205,752,11,'#ffd75e');
+  label(c,'MEDAL',295,592,11,'#ffe28a');
+  label(c,'MULTIPLIER',292,462,10,'#54e08a');
+  label(c,'BOOSTER',486,740,10,'#ff8a5e');
+  label(c,'FUEL',40,386,10,'#ffb03a',-Math.PI/2);
+  label(c,'HAZARD',498,540,9,'#ff8a5e');
+  label(c,'GRAVITY WELL',330,782,11,'#a8ece6');
+  label(c,'KICKER',62,918,9.5,'#8fd8ff',Math.PI/2);
+  label(c,'KICKER',528,918,9.5,'#8fd8ff',Math.PI/2);
+  label(c,'DEPLOYMENT',587,560,10,'#ffd75e',Math.PI/2);
   /* plunger lane: warm wooden shooter lane */
   c.save();
   line(c,[[562,238],[612,220],[612,1096],[562,1096]],true);c.clip();
@@ -1167,7 +1376,7 @@ function drawSling(c,s,left){
 function drawTarget(c,t){
   at(c,t.x,t.y,function(c){
     c.fillStyle='rgba(2,3,16,.55)';c.beginPath();c.ellipse(3,13,15,5,0,0,7);c.fill();
-    var col=t.bank==='fuel'?'#e07a14':'#128a8a';
+    var col=t.bank==='fuel'?'#e07a14':t.bank==='mission'?'#c8a010':'#b83a1e';
     c.fillStyle='#1a1e30';c.beginPath();c.roundRect(-12,-19,24,36,7);c.fill();
     var g=c.createLinearGradient(0,-19,0,17);
     g.addColorStop(0,t.flash>0.3?'#fff0c0':(t.lit?'#ffd75e':'#f0e8d8'));g.addColorStop(.45,col);g.addColorStop(1,'#20263e');
@@ -1175,7 +1384,7 @@ function drawTarget(c,t){
     c.fillStyle=t.lit?'#fff3c4':'rgba(255,255,255,.85)';
     c.beginPath();c.arc(0,-5,5.6,0,7);c.fill();
     c.fillStyle='rgba(10,12,30,.75)';c.font='900 10px Orbitron';c.textAlign='center';c.textBaseline='middle';
-    c.fillText(t.bank==='fuel'?'F':'★',0,8);
+    c.fillText(t.bank==='fuel'?'F':t.bank==='mission'?'M':'!',0,8);
   });
 }
 function draw(){
@@ -1183,22 +1392,55 @@ function draw(){
   c.clearRect(0,0,W,H);
   c.drawImage(base,0,0,W,H);
   var blink=Math.sin(time*7)>0;
-  /* reactor light ring: mission progress around the world */
-  var m=MISSIONS[G.mission%MISSIONS.length];
+  /* progress ring: 18 blue lights; rank ring: 9 yellow lights inside it */
   for(var i=0;i<18;i++){
     var a=i/18*Math.PI*2-Math.PI/2;
-    var on=i<Math.round(18*clamp(G.progress/m.need,0,1))||(G.state==='saucer'&&((i+Math.floor(time*9))%3===0));
-    lamp(c,295+Math.cos(a)*98,648+Math.sin(a)*98,7,i%3===0?'#ffb03a':(i%3===1?'#54c8ff':'#cdb4ff'),on);
+    var on=i<G.progressLights||(G.maelstromDone&&blink);
+    lamp(c,295+Math.cos(a)*104,648+Math.sin(a)*104,6.5,'#54c8ff',on);
   }
+  for(var ri=0;ri<9;ri++){
+    var ra=ri/9*Math.PI*2-Math.PI/2;
+    lamp(c,295+Math.cos(ra)*80,648+Math.sin(ra)*80,5.5,'#ffd75e',ri<=G.rank);
+  }
+  if(G.gravityWell)lamp(c,295,648,10,'#ff5a3c',blink);
+  /* deployment (skill-shot) lamps */
+  DEPLOY_Y.forEach(function(y,i){lamp(c,587,y,7,'#ffd75e',i<G.deployLights)});
+  /* fuel gauge lamps up the fuel chute */
+  for(var fi=0;fi<5;fi++)lamp(c,58,560-fi*34,6,'#ffb03a',G.fuel>(fi*20));
+  /* medal commendation lights: blue, red, purple */
+  ['#54c8ff','#ff5a3c','#cdb4ff'].forEach(function(col,i){lamp(c,255+i*40,580,7,col,G.medalLevel>i)});
+  /* field multiplier lights 2x 3x 5x 10x */
+  [2,3,5,10].forEach(function(v,i){lamp(c,262+i*20,486,6,'#54e08a',G.mult>=v)});
+  /* booster stage lights */
+  for(var bj=0;bj<4;bj++)lamp(c,496,786+bj*34,5.5,'#ff8a5e',G.boosterStage>bj);
+  /* wormholes */
+  wormholes.forEach(function(w){
+    at(c,w.x,w.y,function(c){
+      var g=c.createRadialGradient(0,0,2,0,0,24);
+      g.addColorStop(0,'#02030e');g.addColorStop(.75,'#0a1440');g.addColorStop(1,w.c);
+      c.fillStyle=g;c.beginPath();c.arc(0,0,22,0,7);c.fill();
+      c.strokeStyle=w.c;c.lineWidth=2.6;c.beginPath();c.arc(0,0,21,0,7);c.stroke();
+      c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=1.8;
+      for(var j=0;j<3;j++){c.beginPath();
+        for(var t=0;t<=1.01;t+=0.1){var aa=time*2.6+j*2.1+t*3.2,r=3+t*16;
+          var x=Math.cos(aa)*r,y=Math.sin(aa)*r*0.92;if(t===0)c.moveTo(x,y);else c.lineTo(x,y)}
+        c.stroke()}
+    });
+  });
+  /* centre post */
+  if(G.centrePost)at(c,295,1042,function(c){
+    c.fillStyle='#c2271e';c.beginPath();c.arc(0,1.5,10,0,7);c.fill();
+    var g=c.createRadialGradient(-3,-4,1,0,0,10);g.addColorStop(0,'#fff');g.addColorStop(.6,'#9aa6c0');g.addColorStop(1,'#3c445c');
+    c.fillStyle=g;c.beginPath();c.arc(0,-1.5,8,0,7);c.fill();
+  });
   /* top lanes */
   lanes.forEach(function(l,i){
-    var skill=G.skillLive&&i===G.skillLane&&blink;
-    lamp(c,l.x,l.y,11,skill?'#ffd75e':'#54e0d4',l.lit||skill);
+    lamp(c,l.x,l.y,11,'#54e0d4',l.lit);
     label(c,['I','II','III'][i],l.x,l.y+30,11,l.lit?'#a8ece6':'#7787b4');
   });
   /* return / outlane lamps */
   lamp(c,121,822,7,'#54c8ff',blink);lamp(c,469,822,7,'#54c8ff',!blink);
-  lamp(c,60,836,7,'#ff5a3c',G.kickback);lamp(c,530,836,7,'#ff5a3c',false);
+  lamp(c,60,880,7,'#ff5a3c',G.kickback||(G.extraBallLight&&blink));lamp(c,530,880,7,'#ff5a3c',G.kickbackR||(G.extraBallLight&&!blink));
   /* saucer */
   at(c,saucer.x,saucer.y,function(c){
     var g=c.createRadialGradient(0,0,2,0,0,30);
@@ -1217,35 +1459,39 @@ function draw(){
     }
   });
   /* drop targets */
-  drops.forEach(function(d){
+  allDrops.forEach(function(d){
     at(c,d.x,d.y,function(c){
       c.fillStyle='rgba(2,3,16,.6)';c.beginPath();c.ellipse(2,11,23,6,0,0,7);c.fill();
       if(!d.up){c.fillStyle='#10142a';c.beginPath();c.roundRect(-20,-3,40,9,4);c.fill();
         c.strokeStyle='rgba(150,165,210,.5)';c.lineWidth=1.4;c.stroke();return}
       var g=c.createLinearGradient(0,-26,0,10);
-      g.addColorStop(0,d.flash>0.3?'#fff6d0':'#ffe28a');g.addColorStop(.5,'#e8a81c');g.addColorStop(1,'#8a5410');
+      var bankCol=d.bank==='medal'?['#ffe28a','#e8a81c','#8a5410']:d.bank==='mult'?['#b8f0c8','#2e9a5a','#0e4a2a']:['#ffc8a8','#e05a1e','#7c2c08'];
+      g.addColorStop(0,d.flash>0.3?'#fff6d0':bankCol[0]);g.addColorStop(.5,bankCol[1]);g.addColorStop(1,bankCol[2]);
       c.fillStyle='#1a1e30';c.beginPath();c.roundRect(-21,-27,42,38,7);c.fill();
       c.fillStyle=g;c.beginPath();c.roundRect(-18.5,-25,37,34,6);c.fill();
       c.fillStyle='#7c1717';c.beginPath();c.arc(0,-13,8,0,7);c.fill();
       c.fillStyle='#fff3c4';c.font='900 11px Orbitron';c.textAlign='center';c.textBaseline='middle';c.fillText('★',0,-12.5);
-      c.fillStyle='rgba(60,32,4,.9)';c.font='800 8px Orbitron';c.fillText('5000',0,2);
+      c.fillStyle='rgba(60,32,4,.9)';c.font='800 8px Orbitron';c.fillText(d.bank==='medal'?'1500':'500',0,2);
     });
   });
   standups.forEach(function(t){drawTarget(c,t)});
-  /* spinner */
-  at(c,spinner.x,spinner.y,function(c){
+  /* flags */
+  [spinner,flagL].forEach(function(sp){at(c,sp.x,sp.y,function(c){
     c.strokeStyle='#c8d4ee';c.lineWidth=3;c.beginPath();c.moveTo(-24,0);c.lineTo(24,0);c.stroke();
-    var sq=Math.cos(spinner.angle);
+    var sq=Math.cos(sp.angle);
     c.save();c.scale(1,Math.max(0.08,Math.abs(sq)));
     var g=c.createLinearGradient(0,-24,0,24);
     g.addColorStop(0,'#ffe28a');g.addColorStop(.5,'#e07a14');g.addColorStop(1,'#7c3c08');
     c.fillStyle='#1a1e30';c.beginPath();c.roundRect(-17,-26,34,52,8);c.fill();
     c.fillStyle=g;c.beginPath();c.roundRect(-14.5,-23.5,29,47,7);c.fill();
-    c.fillStyle='#fff3c4';c.font='900 19px Orbitron';c.textAlign='center';c.textBaseline='middle';c.fillText('☄',0,1);
+    c.fillStyle='#fff3c4';c.font='900 19px Orbitron';c.textAlign='center';c.textBaseline='middle';c.fillText('⚑',0,1);
     c.restore();
-  });
+  })});
   drawSling(c,slingL,true);drawSling(c,slingR,false);
-  bumpers.forEach(function(b){drawBumper(c,b)});
+  bumpers.forEach(function(b){
+    var lvl=b.main?G.bumperLevel:G.engineLevel;
+    var keep=b.c;b.c=['#2456d6','#2e9a5a','#e8a81c','#d92b20'][lvl];drawBumper(c,b);b.c=keep;
+  });
   /* posts + rubbers */
   posts.forEach(function(p){
     at(c,p.x,p.y,function(c){
@@ -1355,19 +1601,32 @@ function frame(now){
   acc+=dt;
   var step=1/120;
   while(acc>=step){updateFlippers(step);physics(step);acc-=step}
-  /* spinner ticks */
-  if(Math.abs(spinner.vel)>0.6){
-    spinner.angle+=spinner.vel*dt;spinner.vel*=Math.exp(-1.15*dt);spinner.tick+=Math.abs(spinner.vel)*dt;
-    while(spinner.tick>Math.PI){spinner.tick-=Math.PI;sfx.spinner();addScore(1000);progress('spinner')}
+  /* flag rotations: 500 each, 2,500 once flags are upgraded */
+  [spinner,flagL].forEach(function(fl){
+    if(Math.abs(fl.vel)>0.6){
+      fl.angle+=fl.vel*dt;fl.vel*=Math.exp(-1.15*dt);fl.tick+=Math.abs(fl.vel)*dt;
+      while(fl.tick>Math.PI){fl.tick-=Math.PI;sfx.spinner();addScore(G.flagsUpgraded?2500:500);progress('flag')}
+    }
+  });
+  /* field multiplier steps down after 60 seconds */
+  if(G.mult>1){G.multT-=dt;if(G.multT<=0){var lv=[1,2,3,5,10];G.mult=lv[Math.max(0,lv.indexOf(G.mult)-1)];G.multT=G.mult>1?60:0;
+    setMsg('MULTIPLIER '+G.mult+'×','Field multiplier stepping down',1.8);refreshPanel()}}
+  /* fuel burns while the ball is in play; empty tanks terminate the mission */
+  if(G.state==='play'&&!G.tilted){
+    G.fuel-=dt*(100/150);
+    if(G.fuel<=0){G.fuel=0;
+      if(G.missionState==='active'){G.missionState='none';G.progress=0;missionT.forEach(function(t){t.lit=false});
+        setMsg('OUT OF FUEL','Mission terminated — refuel at the fuel targets',3.2);sfx.tilt()}
+      G.fuel=15;
+    }
   }
-  if(G.dropReset>0){G.dropReset-=dt;if(G.dropReset<=0)drops.forEach(function(d){d.up=true})}
   if(G.state==='bonus'){
     G.stateT+=dt;
     var should=Math.floor(G.stateT/0.16);
     while(G.bonusSteps<should&&G.bonusSteps<7){sfx.bonus(G.bonusSteps);G.bonusSteps++}
     if(G.stateT>1.5)nextBall();
   }
-  bumpers.concat(drops,standups).forEach(function(o){o.flash=Math.max(0,o.flash-dt*5)});
+  bumpers.concat(allDrops,standups).forEach(function(o){o.flash=Math.max(0,o.flash-dt*5)});
   slingL.flash=Math.max(0,slingL.flash-dt*5);slingR.flash=Math.max(0,slingR.flash-dt*5);
   saucer.glow=Math.max(0,saucer.glow-dt*1.4);
   particles=particles.filter(function(p){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=520*dt;return p.t<p.life});
@@ -1405,10 +1664,14 @@ function setFlipper(i,on){
     lanes.forEach(function(l,j){l.lit=lit[(j+(i===0?1:2))%3]});
   }
 }
+/* flipper held-state per source, so releasing one alias (or lifting a
+   finger) never drops a flipper another alias/finger is still holding */
+var flipHeld=[{keys:new Set(),touch:false},{keys:new Set(),touch:false}];
+function applyFlipper(i){setFlipper(i,flipHeld[i].keys.size>0||flipHeld[i].touch)}
 function bindZone(id,i){
   var el=document.getElementById(id),active=new Set();
-  el.addEventListener('pointerdown',function(e){e.preventDefault();active.add(e.pointerId);el.setPointerCapture(e.pointerId);setFlipper(i,true)});
-  function up(e){active.delete(e.pointerId);if(!active.size)setFlipper(i,false)}
+  el.addEventListener('pointerdown',function(e){e.preventDefault();active.add(e.pointerId);el.setPointerCapture(e.pointerId);flipHeld[i].touch=true;applyFlipper(i)});
+  function up(e){active.delete(e.pointerId);if(!active.size){flipHeld[i].touch=false;applyFlipper(i)}}
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
 }
 bindZone('zoneL',0);bindZone('zoneR',1);
@@ -1504,13 +1767,14 @@ function typingTarget(e){var t=e.target;return t&&(t.tagName==='INPUT'||t.tagNam
 window.addEventListener('keydown',function(e){
   if(typingTarget(e))return; /* typing a name must never fire game keys (n=new game!) */
   var k=e.key.toLowerCase();
-  if([' ','arrowleft','arrowright','arrowdown','/'].indexOf(k)>=0)e.preventDefault();
+  if([' ','arrowleft','arrowright','arrowdown','arrowup','/'].indexOf(k)>=0)e.preventDefault();
   if(keys[k])return;keys[k]=true;ensureAudio();
-  if(k==='z'||k==='arrowleft'||k==='a'||k==='shift')setFlipper(0,true);
-  else if(k==='/'||k==='arrowright'||k==='l'||k==='\\')setFlipper(1,true);
+  if(k==='a'||k==='z'||k==='arrowleft'||k==='shift'){flipHeld[0].keys.add(k);applyFlipper(0)}
+  else if(k==='d'||k==='/'||k==='arrowright'||k==='l'||k==='\\'){flipHeld[1].keys.add(k);applyFlipper(1)}
   else if(k===' '||k==='arrowdown'||k==='enter')startCharge();
-  else if(k==='x')nudge(-1);
-  else if(k==='.')nudge(1);
+  else if(k==='q'||k==='x')nudge(-1);
+  else if(k==='e'||k==='.')nudge(1);
+  else if(k==='arrowup')nudge(0,true);
   else if(k==='p'||k==='f3')togglePause();
   else if(k==='n'||k==='f2'){newGame();sfx.newGame()}
   else if(k==='m')toggleSound();
@@ -1518,8 +1782,8 @@ window.addEventListener('keydown',function(e){
 window.addEventListener('keyup',function(e){
   if(typingTarget(e))return;
   var k=e.key.toLowerCase();keys[k]=false;
-  if(k==='z'||k==='arrowleft'||k==='a'||k==='shift')setFlipper(0,false);
-  else if(k==='/'||k==='arrowright'||k==='l'||k==='\\')setFlipper(1,false);
+  if(k==='a'||k==='z'||k==='arrowleft'||k==='shift'){flipHeld[0].keys.delete(k);applyFlipper(0)}
+  else if(k==='d'||k==='/'||k==='arrowright'||k==='l'||k==='\\'){flipHeld[1].keys.delete(k);applyFlipper(1)}
   else if(k===' '||k==='arrowdown'||k==='enter')endCharge();
 });
 function togglePause(){
@@ -1575,7 +1839,7 @@ drawBase();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){drawBase();resize()});
 newGame();resize();
 requestAnimationFrame(function(t){last=t;requestAnimationFrame(frame)});
-window.__pinball={get G(){return G},ball:ball,launch:launch,newGame:newGame,setFlipper:setFlipper};
+window.__pinball={get G(){return G},ball:ball,launch:launch,newGame:newGame,setFlipper:setFlipper,progress:progress,requestMission:requestMission,addScore:addScore,drain:drain};
 
 /* ---- global leaderboard (top 50, synced for all guests) ---- */
 var LB_URL='https://chuchee-chat.92jbfp5pff.workers.dev/pinball/scores';
