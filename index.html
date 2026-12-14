@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pinball">
-<link rel="manifest" href="manifest.json?v=1.3.5">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.5">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.5">
+<link rel="manifest" href="manifest.json?v=1.3.6">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.6">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.6">
 <script>
 /* Device detection (v1.3.4, nick): same recipe as the customer portal.
    iPhone/iPod name themselves in the UA; iPadOS masquerades as MacIntel
@@ -37,7 +37,7 @@
 </script>
 <script>
 // Self-update: check version.json on start/foreground, swap in place preserving localStorage
-(function(){var V="1.3.5";try{if(window.self!==window.top||new URLSearchParams(location.search).get("embed"))document.documentElement.classList.add("pinball-embed");}catch(e){document.documentElement.classList.add("pinball-embed");}function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());var u=new URL(location.href);u.searchParams.set("v",d.version);location.replace(u.pathname+u.search);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
+(function(){var V="1.3.6";try{if(window.self!==window.top||new URLSearchParams(location.search).get("embed"))document.documentElement.classList.add("pinball-embed");}catch(e){document.documentElement.classList.add("pinball-embed");}function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());var u=new URL(location.href);u.searchParams.set("v",d.version);location.replace(u.pathname+u.search);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
 </script>
 
 <title>Space Cadet Pinball</title>
@@ -829,7 +829,7 @@ function newGame(){
 function resetBall(){
   ball.x=587;ball.y=1042;ball.vx=0;ball.vy=0;ball.trail=[];
   G.state='ready';G.power=0;G.charging=false;G.ramp=null;G.redeployUsed=false;
-  G.deployLights=0;G.skillLive=true;G.rampsThisBall=0;G.tilted=false;G.leftLaneT=0;G.hist=[];G.stuckT=0;G.laneStuckT=0;G.laneEjects=0;
+  G.deployLights=0;G.skillLive=true;G.rampsThisBall=0;G.tilted=false;G.leftLaneT=0;G.hist=[];G.stuckT=0;G.laneStuckT=0;G.laneEjects=0;G.enteredField=false;
   refreshPanel();
 }
 function launch(){
@@ -956,7 +956,7 @@ function sensors(dt){
       }
     }
   }
-  if(ball.x<556)G.skillLive=false;
+  if(ball.x<556){G.skillLive=false;G.enteredField=true}
   /* re-entry lanes: light all three to upgrade the attack bumpers */
   lanes.forEach(function(l,i){
     l.cd-=dt;
@@ -1201,11 +1201,11 @@ function physics(dt){
   }
   sensors(dt);
   /* weak launch rolls home */
-  if(ball.x>566&&ball.y>1006&&Math.abs(ball.vy)<330&&time-G.launchAt>0.7&&G.deployLights===0){
+  if(ball.x>566&&ball.y>1006&&Math.abs(ball.vy)<330&&time-G.launchAt>0.7&&G.deployLights===0&&!G.enteredField){
     ball.x=587;ball.y=1042;ball.vx=0;ball.vy=0;G.state='ready';
     setMsg('TOO GENTLE, CADET','Hold the plunger a little longer',2.4);refreshPanel();return;
   }
-  /* shooter-lane rescue (v1.3.5, nick): a ball that already entered
+  /* shooter-lane rescue (v1.3.5/v1.3.6, nick): a ball that already entered
      play can bounce back into the launch tube and settle on the
      plunger forever — the weak-launch reset above only covers a
      launch that never lit a deployment lamp, and the stuck watchdog
@@ -1218,20 +1218,24 @@ function physics(dt){
      fallbacks escalate, then eject straight onto the table, so it
      can never loop forever. Paused games never reach here — frame()
      returns before step() — so it fires after resume instead. */
-  if(G.state==='play'&&!G.skillLive&&ball.x>566&&ball.y>900&&Math.abs(ball.vy)<420){
+  /* Recognition is explicit: ball has entered the playfield
+     (enteredField), is back inside the shooter-lane region
+     (x>566, below the top curve), moving slowly, and dwells there
+     ~0.9s. That covers resting on the plunger, slow-rolling in the
+     tube, and wedged mid-lane — and cannot fire during the normal
+     plunger wait (state 'ready'), a pending skill shot (not yet
+     entered the field), or pause (step never runs). The rescue is
+     always a proper launch UP the tube and out the top, never a
+     sideways eject; repeat fallbacks just launch harder. */
+  if(G.state==='play'&&G.enteredField&&!G.skillLive&&ball.x>566&&ball.y>620&&Math.abs(ball.vy)<420){
     G.laneStuckT=(G.laneStuckT||0)+dt;
     if(G.laneStuckT>0.9&&time-(G.laneEjectAt||-99)>1.2){
       G.laneStuckT=0;G.laneEjectAt=time;
       G.laneEjects=(time-(G.laneEjectWindow||-99)<15)?(G.laneEjects||0)+1:1;
       G.laneEjectWindow=time;
-      if(G.laneEjects>=3){
-        G.laneEjects=0;ball.x=469;ball.y=806;ball.vx=0;ball.vy=340;
-        setMsg('BACK IN PLAY','Launch tube cleared, cadet',2.2);
-      }else{
-        ball.x=587;ball.y=Math.min(ball.y,1042);ball.vx=0;
-        ball.vy=-(2050+200*G.laneEjects);
-        setMsg('AUTO-LAUNCH','Ball bounced into the launch tube — firing it back out',2.2);
-      }
+      ball.x=587;ball.y=Math.min(ball.y,1042);ball.vx=0;
+      ball.vy=-Math.min(2400,2050+200*G.laneEjects);
+      setMsg('AUTO-LAUNCH','Ball stuck in the launch tube — launching it back out',2.2);
       sfx.launch(0.9);burst(ball.x,ball.y,'#8fd8ff',16);refreshPanel();
     }
   }else G.laneStuckT=0;
