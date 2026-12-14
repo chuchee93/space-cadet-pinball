@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pinball">
-<link rel="manifest" href="manifest.json?v=1.3.8">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.8">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.8">
+<link rel="manifest" href="manifest.json?v=1.3.9">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.9">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.9">
 <script>
 /* Device detection (v1.3.4, nick): same recipe as the customer portal.
    iPhone/iPod name themselves in the UA; iPadOS masquerades as MacIntel
@@ -37,7 +37,7 @@
 </script>
 <script>
 // Self-update: check version.json on start/foreground, swap in place preserving localStorage
-(function(){var V="1.3.8";try{if(window.self!==window.top||new URLSearchParams(location.search).get("embed"))document.documentElement.classList.add("pinball-embed");}catch(e){document.documentElement.classList.add("pinball-embed");}function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());var u=new URL(location.href);u.searchParams.set("v",d.version);location.replace(u.pathname+u.search);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
+(function(){var V="1.3.9";try{if(window.self!==window.top||new URLSearchParams(location.search).get("embed"))document.documentElement.classList.add("pinball-embed");}catch(e){document.documentElement.classList.add("pinball-embed");}function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());var u=new URL(location.href);u.searchParams.set("v",d.version);location.replace(u.pathname+u.search);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
 </script>
 
 <title>Space Cadet Pinball</title>
@@ -278,6 +278,28 @@
     html.is-iphone #tableWrap{align-items:flex-end}
     html.is-iphone .pad{width:48px;height:48px;bottom:8px;font-size:14px}
     html.is-iphone #launchBtn{width:50px;height:50px;min-height:50px;right:6px;bottom:64px;font-size:9px}
+    /* v1.3.9 (nick): standalone web app / Safari page (NOT the checkout
+       embed, which passed his iPhone test untouched). Black-translucent
+       standalone runs under the status bar, but the panel only got
+       safe-area top padding in the embed — the score strip hid under
+       the clock. Reserve it here, size the app to the visual viewport
+       minus the home-indicator inset, and give the flipper pads +
+       LAUNCH their own strip under the table so they never cover the
+       BALLS/25¢ apron plates or the table's right edge. */
+    html.is-iphone:not(.pinball-embed) #app{
+      height:calc(var(--app-h,100dvh) - env(safe-area-inset-bottom,0px));
+      max-height:calc(var(--app-h,100dvh) - env(safe-area-inset-bottom,0px));
+    }
+    html.is-iphone.is-standalone:not(.pinball-embed) #panel{
+      padding-top:calc(4px + env(safe-area-inset-top,0px));
+    }
+    html.is-iphone:not(.pinball-embed) #tableWrap{padding-bottom:50px}
+    html.is-iphone:not(.pinball-embed) .pad{width:42px;height:42px;bottom:-46px}
+    html.is-iphone:not(.pinball-embed) #padL{left:6px}
+    html.is-iphone:not(.pinball-embed) #padR{right:58px}
+    html.is-iphone:not(.pinball-embed) #launchBtn{
+      width:46px;height:46px;min-height:46px;right:6px;bottom:-48px;
+    }
   }
   @media (max-height:500px) and (max-width:939px){
     html.is-iphone #missionLine{display:none} /* landscape: table height wins */
@@ -2091,8 +2113,14 @@ var kbOpen=false;
 function resize(){
   if(kbOpen)return; /* keyboard resize must not refit/shrink the table under the form */
   var r=wrap.getBoundingClientRect();
-  if(r.width<10||r.height<10)return;
-  var scale=Math.min(r.width/W,r.height/H);
+  /* v1.3.9: standalone iPhone reserves a control strip under the table
+     via wrap padding — fit the canvas in the content box, not the
+     padded box. Padding is 0 in embed/Android/desktop: unchanged. */
+  var cs=getComputedStyle(wrap);
+  var availW=r.width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  var availH=r.height-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  if(availW<10||availH<10)return;
+  var scale=Math.min(availW/W,availH/H);
   var w=Math.floor(W*scale),h=Math.floor(H*scale);
   var key=w+'x'+h;
   if(key===lastFit)return;
