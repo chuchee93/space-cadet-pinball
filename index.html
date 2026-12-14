@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pinball">
-<link rel="manifest" href="manifest.json?v=1.0.0">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.0.0">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.0.0">
+<link rel="manifest" href="manifest.json?v=1.1.0">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.1.0">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.1.0">
 <script>
 // Self-update: check version.json on start/foreground, swap in place preserving localStorage
-(function(){var V="1.0.0";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
+(function(){var V="1.1.0";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
 </script>
 
 <title>Space Cadet Pinball</title>
@@ -108,6 +108,18 @@
     font-family:Orbitron,sans-serif;font-weight:900;font-size:16px;letter-spacing:.08em;
     background:linear-gradient(180deg,#e8493c,#a11610 60%,#7c0f0a);box-shadow:0 5px 0 #4d0906,0 12px 30px rgba(0,0,0,.7);
   }
+  #lbForm{display:flex;gap:6px}
+  #lbName{background:#0b0e1e;border:2px solid #565e78;border-radius:8px;color:#fff;font:700 16px Rajdhani,sans-serif;padding:8px 10px;width:150px;text-align:center}
+  #lbSubmit,#lbClose{background:linear-gradient(180deg,#7b4dff,#4a1fd6);border:2px solid #b79cff;border-radius:8px;color:#fff;font:800 14px Orbitron,sans-serif;padding:8px 12px;cursor:pointer}
+  #lbMsg{color:#9fd0ff;font-weight:700;min-height:20px}
+  #lbBoard{position:absolute;inset:4% 4%;background:rgba(6,8,20,.96);border:2px solid #565e78;border-radius:14px;z-index:30;display:flex;flex-direction:column;padding:14px;gap:8px}
+  #lbBoard[hidden]{display:none}
+  #lbBoard h2{margin:0;text-align:center;font-family:Orbitron,sans-serif;color:#cdb4ff;letter-spacing:.05em}
+  #lbList{flex:1;overflow-y:auto;margin:0;padding:0;list-style:none;font:600 16px Rajdhani,sans-serif;color:#dbe7ff}
+  #lbList li{display:flex;gap:8px;padding:5px 8px;border-bottom:1px solid #232842}
+  #lbList .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #lbList .s{font-family:"Share Tech Mono",monospace;color:#ffd75e}
+  #lbList .r{color:#8fd8ff;font-size:13px}
   #overlay .rank-final{font-family:"Share Tech Mono",monospace;color:#ffd75e;font-size:18px}
   /* ---------- desktop: table left, backglass panel right ---------- */
   @media (min-width:940px) and (min-aspect-ratio:1/1){
@@ -206,6 +218,7 @@
         <button class="pbtn red" id="btnNew" type="button">NEW GAME</button>
         <button class="pbtn" id="btnPause" type="button">PAUSE</button>
         <button class="pbtn" id="btnSound" type="button">SOUND ON</button>
+        <button class="pbtn" id="btnScores" type="button">🏆 SCORES</button>
       </div>
       <div id="help">
         <h3>FLIGHT CONTROLS</h3>
@@ -229,8 +242,11 @@
         <h2 id="ovTitle">GAME OVER</h2>
         <div class="rank-final" id="ovScore"></div>
         <p id="ovText"></p>
+        <form id="lbForm"><input id="lbName" maxlength="16" placeholder="Your name, cadet" autocomplete="off"><button id="lbSubmit" type="submit">🏆 POST SCORE</button></form>
+        <div id="lbMsg"></div>
         <button class="big" id="ovBtn" type="button">PLAY AGAIN</button>
       </div>
+      <div id="lbBoard" hidden><h2>🏆 TOP 50 CADETS</h2><ol id="lbList"></ol><button id="lbClose" type="button">CLOSE</button></div>
     </div>
   </main>
 </div>
@@ -477,7 +493,7 @@ function newGame(){
      mult:1,bonus:10000,mission:0,missionsDone:0,progress:0,power:0,charging:false,
      paused:false,tilted:false,nudges:[],launchAt:0,ballSaveUsed:false,kickback:true,
      ramp:null,rampD:0,rampSpeed:0,stateT:0,skillLane:Math.floor(Math.random()*3),skillLive:true,
-     dropReset:0,stuckT:0,rampsThisBall:0};
+     dropReset:0,stuckT:0,rampsThisBall:0,startedAt:Date.now()};
   lanes.forEach(function(l){l.lit=false});
   drops.forEach(function(d){d.up=true});
   standups.forEach(function(t){t.lit=false});
@@ -532,6 +548,9 @@ function gameOver(){
     'You completed '+G.missionsDone+' mission'+(G.missionsDone===1?'':'s')+' and earned the rank of '+rankName()+'. The fleet awaits your next flight.':
     'Every admiral started somewhere, cadet. Light the top lanes, ride the wormhole, and watch the outlanes.';
   document.getElementById('overlay').hidden=false;
+  document.getElementById('lbForm').style.display=G.score>=1000?'flex':'none';
+  document.getElementById('lbMsg').textContent='';
+  try{document.getElementById('lbName').value=localStorage.getItem('pinball-name')||''}catch(e){}
   setMsg('GAME OVER','Final score '+fmt(G.score),9999);
   refreshPanel();
 }
@@ -1404,6 +1423,44 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){dra
 newGame();resize();
 requestAnimationFrame(function(t){last=t;requestAnimationFrame(frame)});
 window.__pinball={get G(){return G},ball:ball,launch:launch,newGame:newGame,setFlipper:setFlipper};
+
+/* ---- global leaderboard (top 50, synced for all guests) ---- */
+var LB_URL='https://chuchee-chat.92jbfp5pff.workers.dev/pinball/scores';
+function lbRender(scores){
+  var ol=document.getElementById('lbList');ol.innerHTML='';
+  if(!scores||!scores.length){ol.innerHTML='<li>No scores yet — be the first cadet!</li>';return}
+  scores.slice(0,50).forEach(function(e,i){
+    var li=document.createElement('li');
+    li.innerHTML='<span>'+(i+1)+'.</span><span class="n"></span><span class="r"></span><span class="s">'+fmt(e.score)+'</span>';
+    li.querySelector('.n').textContent=e.name;
+    li.querySelector('.r').textContent=e.rank||'';
+    ol.appendChild(li);
+  });
+}
+function lbOpen(){
+  document.getElementById('lbBoard').hidden=false;
+  document.getElementById('lbList').innerHTML='<li>Loading…</li>';
+  fetch(LB_URL).then(function(r){return r.json()}).then(function(d){lbRender(d.scores)})
+    .catch(function(){document.getElementById('lbList').innerHTML='<li>Leaderboard offline right now.</li>'});
+}
+document.getElementById('btnScores').addEventListener('click',lbOpen);
+document.getElementById('lbClose').addEventListener('click',function(){document.getElementById('lbBoard').hidden=true});
+document.getElementById('lbForm').addEventListener('submit',function(ev){
+  ev.preventDefault();
+  var name=document.getElementById('lbName').value.trim();
+  var msg=document.getElementById('lbMsg');
+  if(name.length<2){msg.textContent='Enter a name first, cadet.';return}
+  try{localStorage.setItem('pinball-name',name)}catch(e){}
+  msg.textContent='Posting…';
+  fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:name,score:G.score,rank:rankName(),secs:Math.round((Date.now()-(G.startedAt||Date.now()))/1000)})})
+  .then(function(r){return r.json()}).then(function(d){
+    if(d.error){msg.textContent=d.error;return}
+    document.getElementById('lbForm').style.display='none';
+    msg.textContent=d.place?('🏆 You placed #'+d.place+' of the top 50!'):'Score posted!';
+    lbRender(d.scores);
+  }).catch(function(){msg.textContent='Could not post — check connection.'});
+});
 </script>
 </body>
 </html>
