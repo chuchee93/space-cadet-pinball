@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pinball">
-<link rel="manifest" href="manifest.json?v=1.3.1">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.1">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.1">
+<link rel="manifest" href="manifest.json?v=1.3.2">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.2">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.2">
 <script>
 // Self-update: check version.json on start/foreground, swap in place preserving localStorage
-(function(){var V="1.3.1";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
+(function(){var V="1.3.2";try{if(window.self!==window.top||new URLSearchParams(location.search).get("embed"))document.documentElement.classList.add("pinball-embed");}catch(e){document.documentElement.classList.add("pinball-embed");}function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());var u=new URL(location.href);u.searchParams.set("v",d.version);location.replace(u.pathname+u.search);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
 </script>
 
 <title>Space Cadet Pinball</title>
@@ -177,6 +177,8 @@
      one of mission, one of buttons. The app also stops above the
      phone's bottom bar instead of running underneath it, which is
      what was swallowing the flippers and the drain. */
+  html.pinball-embed #panel{padding-top:6px}
+  html.pinball-embed body{padding-bottom:0}
   @media (max-width:700px){
     #app{
       height:calc(100dvh - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
