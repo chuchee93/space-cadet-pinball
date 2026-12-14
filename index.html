@@ -9,12 +9,35 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pinball">
-<link rel="manifest" href="manifest.json?v=1.3.3">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.3">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.3">
+<link rel="manifest" href="manifest.json?v=1.3.4">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.3.4">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.3.4">
+<script>
+/* Device detection (v1.3.4, nick): same recipe as the customer portal.
+   iPhone/iPod name themselves in the UA; iPadOS masquerades as MacIntel
+   + multi-touch (iOS, not iPhone); standalone = Home Screen icon. In
+   the checkout iframe navigator.standalone can't see the parent's
+   mode, so the portal passes &standalone=1 / &iphone=1 and those win. */
+(function(){
+  var ua=navigator.userAgent||"",p=navigator.platform||"",touch=navigator.maxTouchPoints||0;
+  var q=new URLSearchParams(location.search);
+  var iphone=/iPhone|iPod/.test(ua)||q.get("iphone")==="1";
+  var ipad=/iPad/.test(ua)||(p==="MacIntel"&&touch>1);
+  var standalone=!!navigator.standalone||q.get("standalone")==="1"||
+    !!(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+  var android=/Android/.test(ua);
+  window.__pinballDevice={iphone:iphone,ipad:ipad,ios:iphone||ipad,android:android,standalone:standalone,touch:touch};
+  var c=document.documentElement.classList;
+  if(iphone)c.add("is-iphone");
+  if(ipad)c.add("is-ipad");
+  if(iphone||ipad)c.add("is-ios");
+  if(android)c.add("is-android");
+  if(standalone)c.add("is-standalone");
+})();
+</script>
 <script>
 // Self-update: check version.json on start/foreground, swap in place preserving localStorage
-(function(){var V="1.3.3";try{if(window.self!==window.top||new URLSearchParams(location.search).get("embed"))document.documentElement.classList.add("pinball-embed");}catch(e){document.documentElement.classList.add("pinball-embed");}function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());var u=new URL(location.href);u.searchParams.set("v",d.version);location.replace(u.pathname+u.search);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
+(function(){var V="1.3.4";try{if(window.self!==window.top||new URLSearchParams(location.search).get("embed"))document.documentElement.classList.add("pinball-embed");}catch(e){document.documentElement.classList.add("pinball-embed");}function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());var u=new URL(location.href);u.searchParams.set("v",d.version);location.replace(u.pathname+u.search);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
 </script>
 
 <title>Space Cadet Pinball</title>
@@ -216,6 +239,44 @@
       border-width:2px;font-size:10px;letter-spacing:0;line-height:1.15;padding:3px;
     }
     #launchBtn small{font-size:6.5px;letter-spacing:.05em}
+  }
+  /* v1.3.4 (nick): whole stack fits one phone screen — scoreboard +
+     table + all the little buttons, nothing clipped. Panel is now
+     three slim rows: score/message, stats+mission sharing a row,
+     one 36px button row. Table bottom-aligns so flippers/drain sit
+     at the thumbs; letterbox collects under the panel instead of
+     splitting top/bottom. Embed reserves room for the portal's
+     Back pill so it never covers the score; safe-area top applies
+     only in Home Screen standalone, where the island really is
+     over the game (in Safari the frame starts below it). */
+  /* Sizing changes are iPhone-scoped ONLY (nick): Android layout and
+     sizes stay exactly as they were. */
+  html.pinball-embed.is-iphone .dmd{margin-right:130px}
+  html.pinball-embed.is-iphone.is-standalone #panel{padding-top:calc(6px + env(safe-area-inset-top,0px))}
+  @media (max-width:700px){
+    html.is-iphone #panel{padding:4px 6px}
+    html.is-iphone.pinball-embed:not(.is-standalone) #app{height:100dvh;max-height:100dvh}
+    html.is-iphone .panel-main{display:grid;grid-template-columns:auto minmax(0,1fr);
+      grid-template-areas:"dmd dmd" "stats mission" "btns btns";gap:2px 6px}
+    html.is-iphone .dmd{grid-area:dmd;padding:1px 7px 2px}
+    html.is-iphone #playerNo{font-size:12px}
+    html.is-iphone #score{font-size:20px}
+    html.is-iphone #message{font-size:11.5px;min-height:13px}
+    html.is-iphone .stats{grid-area:stats;gap:3px;flex-wrap:nowrap}
+    html.is-iphone .stat{padding:0 4px;min-width:0}
+    html.is-iphone .stat label{font-size:8px}
+    html.is-iphone .stat span{font-size:10.5px}
+    html.is-iphone #missionLine{grid-area:mission;display:block;font-size:11px;line-height:1.15;
+      min-height:0;align-self:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    html.is-iphone #missionLine b{font-size:9px}
+    html.is-iphone .panel-btns{grid-area:btns;gap:4px}
+    html.is-iphone .pbtn{min-height:36px;font-size:10px;padding:0 3px}
+    html.is-iphone #tableWrap{align-items:flex-end}
+    html.is-iphone .pad{width:54px;height:54px;bottom:8px;font-size:15px}
+    html.is-iphone #launchBtn{width:56px;height:56px;min-height:56px;right:6px;bottom:68px}
+  }
+  @media (max-height:500px) and (max-width:939px){
+    html.is-iphone #missionLine{display:none} /* landscape: table height wins */
   }
 </style>
 </head>
@@ -1985,11 +2046,20 @@ function resize(){
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
 }
-window.addEventListener('resize',resize);
+/* v1.3.4: Safari's toolbar animates the viewport height as it hides;
+   refitting on every step made the table pulse mid-ball. Wait for the
+   size to settle (140ms quiet), then refit once — game state, ball
+   and score are never touched by a refit. */
+var resizeTimer=null;
+function scheduleResize(){
+  if(resizeTimer)clearTimeout(resizeTimer);
+  resizeTimer=setTimeout(function(){resizeTimer=null;resize();},140);
+}
+window.addEventListener('resize',scheduleResize);
 window.addEventListener('load',resize);
-window.addEventListener('orientationchange',function(){setTimeout(resize,120)});
-if(window.visualViewport)window.visualViewport.addEventListener('resize',resize);
-if(window.ResizeObserver)new ResizeObserver(resize).observe(wrap);
+window.addEventListener('orientationchange',function(){setTimeout(resize,120);scheduleResize();});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',scheduleResize);
+if(window.ResizeObserver)new ResizeObserver(scheduleResize).observe(wrap);
 
 /* fonts land, then paint the playfield lettering with them */
 drawBase();
