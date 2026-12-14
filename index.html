@@ -2,19 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#04050c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pinball">
-<link rel="manifest" href="manifest.json?v=1.2.0">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.2.0">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.2.0">
+<link rel="manifest" href="manifest.json?v=1.2.1">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=1.2.1">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.2.1">
 <script>
 // Self-update: check version.json on start/foreground, swap in place preserving localStorage
-(function(){var V="1.2.0";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
+(function(){var V="1.2.1";function chk(){fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{if(d.version&&d.version!==V){var k="pinball-upd-"+d.version;if(Date.now()-(+sessionStorage.getItem(k)||0)>120000){sessionStorage.setItem(k,Date.now());location.replace(location.pathname+"?v="+d.version);}}}).catch(()=>{})}chk();document.addEventListener("visibilitychange",()=>{if(!document.hidden)chk()});setInterval(chk,300000);})();
 </script>
 
 <title>Space Cadet Pinball</title>
@@ -133,6 +133,17 @@
   #lbList .s{font-family:"Share Tech Mono",monospace;color:#ffd75e}
   #lbList .r{color:#8fd8ff;font-size:13px}
   #overlay .rank-final{font-family:"Share Tech Mono",monospace;color:#ffd75e;font-size:18px}
+  /* iOS keyboard: overlay pins to the *visible* viewport, above keyboard */
+  body.kb-open #overlay{position:fixed;left:0;right:0;top:var(--vv-top,0px);height:var(--vv-h,100dvh);z-index:60;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 16px;border-radius:0}
+  #lbForm{flex-wrap:wrap;justify-content:center;max-width:100%}
+  #lbName{font-size:16px;min-height:44px} /* >=16px: iOS will not focus-zoom */
+  #lbSubmit{min-height:44px}
+  #lbSubmit:disabled{opacity:.55}
+  #abcToggle{background:none;border:none;color:#9fd0ff;font:700 14px Rajdhani,sans-serif;cursor:pointer;padding:4px 8px;text-decoration:underline}
+  #abcPad{display:none;grid-template-columns:repeat(7,40px);gap:5px;justify-content:center;max-width:100%}
+  #abcPad.open{display:grid}
+  #abcPad button{min-height:40px;border-radius:7px;border:1px solid #4a5370;background:linear-gradient(180deg,#39415c,#1d2233);color:#e6edff;font:800 15px Orbitron,sans-serif;cursor:pointer;padding:0}
+  #abcPad button.wide{grid-column:span 2;font-size:12px}
   /* ---------- desktop: table left, backglass panel right ---------- */
   @media (min-width:940px) and (min-aspect-ratio:1/1){
     #app{flex-direction:row}
@@ -257,7 +268,9 @@
         <h2 id="ovTitle">GAME OVER</h2>
         <div class="rank-final" id="ovScore"></div>
         <p id="ovText"></p>
-        <form id="lbForm"><input id="lbName" maxlength="16" placeholder="Your name, cadet" autocomplete="off"><button id="lbSubmit" type="submit">🏆 POST SCORE</button></form>
+        <form id="lbForm"><input id="lbName" maxlength="16" placeholder="Your name, cadet" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" inputmode="text"><button id="lbSubmit" type="submit">🏆 POST SCORE</button></form>
+        <button id="abcToggle" type="button">Keyboard trouble? Use the ABC pad</button>
+        <div id="abcPad" aria-label="Name letter pad"></div>
         <div id="lbMsg"></div>
         <button class="big" id="ovBtn" type="button">PLAY AGAIN</button>
       </div>
@@ -504,6 +517,7 @@ function progress(type,n){
   refreshPanel();
 }
 function newGame(){
+  var wasOver=!!(G&&G.state==='over');
   G={state:'ready',score:0,ballNo:1,extraBalls:0,extraTurn:false,extraGiven:[false,false,false],
      mult:1,bonus:10000,mission:0,missionsDone:0,progress:0,power:0,charging:false,
      paused:false,tilted:false,nudges:[],launchAt:0,ballSaveUsed:false,kickback:true,
@@ -516,6 +530,7 @@ function newGame(){
   flippers.forEach(function(f,i){f.angle=f.rest;f.on=false;f.omega=0;
     document.getElementById(i===0?'padL':'padR').classList.remove('on')});
   resetBall();
+  if(wasOver){pendingScore=null;savePending()} /* deliberate restart only; init must not wipe a recovered score */
   document.getElementById('overlay').hidden=true;
   setMsg('CADET, TO YOUR SHIP','Hold the red button to launch',4);
   refreshPanel();
@@ -555,8 +570,11 @@ function nextBall(){
   }
   resetBall();refreshPanel();
 }
+var pendingScore=null;
+function savePending(){try{if(pendingScore)localStorage.setItem('pinball-pending-score',JSON.stringify(pendingScore));else localStorage.removeItem('pinball-pending-score')}catch(e){}}
 function gameOver(){
   G.state='over';best=Math.max(best,G.score);sfx.gameOver();
+  pendingScore={score:G.score,rank:rankName(),secs:Math.max(1,Math.round((Date.now()-(G.startedAt||Date.now()))/1000))};savePending();
   document.getElementById('ovTitle').textContent='GAME OVER';
   document.getElementById('ovScore').textContent=fmt(G.score)+'  ·  '+rankName();
   document.getElementById('ovText').textContent=G.missionsDone?
@@ -1482,7 +1500,9 @@ document.getElementById('tiltBtn').addEventListener('pointerdown',function(e){
   nudge(ball.x<320?1:-1,true);
 });
 var keys={};
+function typingTarget(e){var t=e.target;return t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)}
 window.addEventListener('keydown',function(e){
+  if(typingTarget(e))return; /* typing a name must never fire game keys (n=new game!) */
   var k=e.key.toLowerCase();
   if([' ','arrowleft','arrowright','arrowdown','/'].indexOf(k)>=0)e.preventDefault();
   if(keys[k])return;keys[k]=true;ensureAudio();
@@ -1496,6 +1516,7 @@ window.addEventListener('keydown',function(e){
   else if(k==='m')toggleSound();
 });
 window.addEventListener('keyup',function(e){
+  if(typingTarget(e))return;
   var k=e.key.toLowerCase();keys[k]=false;
   if(k==='z'||k==='arrowleft'||k==='a'||k==='shift')setFlipper(0,false);
   else if(k==='/'||k==='arrowright'||k==='l'||k==='\\')setFlipper(1,false);
@@ -1527,7 +1548,9 @@ document.addEventListener('visibilitychange',function(){
    (web fonts landing, the phone's bars settling), so refit whenever
    it changes rather than trusting one measurement at startup. */
 var lastFit='';
+var kbOpen=false;
 function resize(){
+  if(kbOpen)return; /* keyboard resize must not refit/shrink the table under the form */
   var r=wrap.getBoundingClientRect();
   if(r.width<10||r.height<10)return;
   var scale=Math.min(r.width/W,r.height/H);
@@ -1575,22 +1598,79 @@ function lbOpen(){
 }
 document.getElementById('btnScores').addEventListener('click',lbOpen);
 document.getElementById('lbClose').addEventListener('click',function(){document.getElementById('lbBoard').hidden=true});
+/* ---- iOS keyboard handling: pin overlay to visible viewport, freeze table refit ---- */
+(function(){
+  var input=document.getElementById('lbName');
+  function vv(){
+    var v=window.visualViewport;
+    if(v){document.documentElement.style.setProperty('--vv-h',v.height+'px');
+          document.documentElement.style.setProperty('--vv-top',v.offsetTop+'px');}
+  }
+  var blurTimer=null;
+  input.addEventListener('focus',function(){if(blurTimer)clearTimeout(blurTimer);kbOpen=true;document.body.classList.add('kb-open');vv();
+    setTimeout(function(){vv();input.scrollIntoView({block:'center'})},60);
+    setTimeout(vv,350);});
+  input.addEventListener('blur',function(){
+    /* delay: removing kb-open instantly shifts the overlay, so a tap on
+       POST SCORE lands where the button was, not where it moved to */
+    blurTimer=setTimeout(function(){kbOpen=false;document.body.classList.remove('kb-open');resize()},400);});
+  document.getElementById('lbSubmit').addEventListener('pointerdown',function(e){e.preventDefault()});
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',vv);
+    window.visualViewport.addEventListener('scroll',vv);}
+  vv();
+  /* fallback ABC pad: no native keyboard needed at all */
+  var pad=document.getElementById('abcPad');
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('').forEach(function(ch){
+    var b=document.createElement('button');b.type='button';b.textContent=ch;
+    b.addEventListener('click',function(){if(input.value.length<16)input.value+=ch;});
+    pad.appendChild(b);});
+  [['SPACE',' '],['⌫','']].forEach(function(pair){
+    var b=document.createElement('button');b.type='button';b.className='wide';b.textContent=pair[0];
+    b.addEventListener('click',function(){
+      if(pair[1]){if(input.value.length<16&&input.value)input.value+=' ';}
+      else input.value=input.value.slice(0,-1);});
+    pad.appendChild(b);});
+  document.getElementById('abcToggle').addEventListener('click',function(){
+    pad.classList.toggle('open');input.blur();});
+})();
 document.getElementById('lbForm').addEventListener('submit',function(ev){
   ev.preventDefault();
-  var name=document.getElementById('lbName').value.trim();
+  var input=document.getElementById('lbName');
+  var name=input.value.trim();
   var msg=document.getElementById('lbMsg');
+  var btn=document.getElementById('lbSubmit');
+  if(!pendingScore)pendingScore={score:G.score,rank:rankName(),secs:Math.max(1,Math.round((Date.now()-(G.startedAt||Date.now()))/1000))};
   if(name.length<2){msg.textContent='Enter a name first, cadet.';return}
   try{localStorage.setItem('pinball-name',name)}catch(e){}
-  msg.textContent='Posting…';
+  btn.disabled=true;msg.textContent='Posting…';
   fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name:name,score:G.score,rank:rankName(),secs:Math.round((Date.now()-(G.startedAt||Date.now()))/1000)})})
+    body:JSON.stringify({name:name,score:pendingScore.score,rank:pendingScore.rank,secs:pendingScore.secs})})
   .then(function(r){return r.json()}).then(function(d){
-    if(d.error){msg.textContent=d.error;return}
+    btn.disabled=false;
+    if(d.error){msg.textContent=d.error+' Your score is saved — try again.';return}
+    pendingScore=null;savePending();
     document.getElementById('lbForm').style.display='none';
+    document.getElementById('abcToggle').style.display='none';
+    document.getElementById('abcPad').classList.remove('open');
     msg.textContent=d.place?('🏆 You placed #'+d.place+' of the top 50!'):'Score posted!';
     lbRender(d.scores);
-  }).catch(function(){msg.textContent='Could not post — check connection.'});
+    input.blur();
+  }).catch(function(){btn.disabled=false;msg.textContent='Could not post — check connection. Your score is saved, tap POST SCORE again.'});
 });
+/* recover an unposted score after a crash/reload during name entry */
+(function(){
+  try{var raw=localStorage.getItem('pinball-pending-score');if(!raw)return;
+    var d=JSON.parse(raw);if(!d||!(d.score>=1000))return;
+    pendingScore=d;G.state='over';G.score=d.score;
+    document.getElementById('ovTitle').textContent='GAME OVER';
+    document.getElementById('ovScore').textContent=fmt(d.score)+'  ·  '+(d.rank||'');
+    document.getElementById('ovText').textContent='Your score was saved, cadet — enter your name to post it.';
+    document.getElementById('overlay').hidden=false;
+    document.getElementById('lbForm').style.display='flex';
+    try{document.getElementById('lbName').value=localStorage.getItem('pinball-name')||''}catch(e){}
+    refreshPanel();
+  }catch(e){}
+})();
 </script>
 </body>
 </html>
